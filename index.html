@@ -75,11 +75,12 @@
 <div class="card" id="resCard" style="display:none">
   <h2>2. Rezultatas</h2>
   <div id="resInfo" class="small"></div>
+  <div id="tapInfo" class="small" style="margin-top:4px;color:var(--fg)"></div>
   <canvas id="spec" width="1000" height="300"></canvas>
   <div class="peaks" id="peaks"></div>
   <div class="row" style="margin-top:8px">
-    <input id="glassName" type="text" list="glasses" placeholder="Taurė (nebūtina)">
-    <button id="saveBtn" style="flex:0 0 auto">Įsiminti</button>
+    <input id="glassName" type="text" list="glasses" placeholder="Taurė (įrašykite prieš matuojant)">
+    <button id="saveBtn" style="flex:0 0 auto">Neįskaityti</button>
   </div>
   <datalist id="glasses"><option>Experience 450</option><option>Fino 451</option><option>Rona Edition 590</option><option>Rona Burgundy 680</option></datalist>
 </div>
@@ -115,8 +116,16 @@
 </div>
 
 <div class="card">
-  <h2>Istorija</h2>
+  <h2>Palyginimas</h2>
+  <div class="small">Kiekvienas matavimas išsaugomas automatiškai. Čia – kiek skiriasi matavimai tai pačiai taurei.</div>
+  <ul class="hist" id="stats"></ul>
+  <h2 style="margin-top:12px">Istorija</h2>
   <ul class="hist" id="hist"></ul>
+  <div class="row" style="margin-top:6px">
+    <button id="copyHist" style="min-height:40px;font-size:13px">Kopijuoti viską</button>
+    <button id="wavBtn" style="min-height:40px;font-size:13px" disabled>Atsisiųsti paskutinį įrašą</button>
+  </div>
+  <textarea id="copyBox" readonly style="display:none;width:100%;height:140px;margin-top:6px;background:#000;color:var(--fg);border:1px solid #444;border-radius:10px;font:12px monospace"></textarea>
   <button id="clearHist" style="margin-top:6px;min-height:36px;font-size:13px">Išvalyti</button>
 </div>
 
@@ -300,6 +309,8 @@ const TT = (() => {
     let top = peaks.slice(0, 3);
     if (best && !top.includes(best)) top[top.length - 1] = best;
     top.sort((a, b) => a.f - b.f);
+    // Each tap measured on its own, to show how repeatable the result is.
+    for (const p of top) p.perTap = wsegs.filter(ws => ws.length >= 0.3 * fs).map(ws => refine([ws], p.f, 1.0, fs));
     // spectrum for plotting: 150..2500 Hz in dB, decimated by max
     const plot = [];
     const nPts = 600, f0 = 150, f1 = 2500;
@@ -476,12 +487,40 @@ const TT = (() => {
   // ---------- history ----------
   let hist = [];
   try { hist = JSON.parse(localStorage.getItem('tauresTonas.v1') || '[]'); } catch (e) {}
-  function saveHist(){ try { localStorage.setItem('tauresTonas.v1', JSON.stringify(hist.slice(0, 50))); } catch (e) {} }
-  function addHist(kind, f, t60){
-    hist.unshift({ g: $('glassName').value.trim(), kind, f, t60, t: Date.now() });
+  function saveHist(){ try { localStorage.setItem('tauresTonas.v1', JSON.stringify(hist.slice(0, 300))); } catch (e) {} }
+  function addHist(kind, f, t60, extra){
+    const h = Object.assign({ g: $('glassName').value.trim(), kind, f, t60, t: Date.now() }, extra || {});
+    hist.unshift(h);
     saveHist(); drawHist();
+    return h;
+  }
+  const spreadOf = a => a.length > 1 ? Math.max(...a) - Math.min(...a) : NaN;
+  function statsRows(){
+    const groups = {};
+    for (const h of hist) if (h.kind !== 'grojant') (groups[h.g || '—'] = groups[h.g || '—'] || []).push(h.f);
+    return Object.entries(groups).map(([g, fs]) => {
+      const n = fs.length, mean = fs.reduce((a, b) => a + b, 0) / n;
+      const sd = n > 1 ? Math.sqrt(fs.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (n - 1)) : NaN;
+      return { g, n, mean, min: Math.min(...fs), max: Math.max(...fs), sd };
+    });
+  }
+  function statLine(r){
+    return r.n < 2 ? 'vid. ' + fmt(r.mean) + ' Hz · 1 matavimas'
+      : 'vid. ' + fmt(r.mean) + ' Hz · ' + fmt(r.min) + '–' + fmt(r.max) + ' (skirtumas ' + (r.max - r.min).toFixed(2) + ' Hz, σ ' + r.sd.toFixed(2) + ') · ' + r.n + ' mat.';
+  }
+  function drawStats(){
+    const ul = $('stats'); ul.innerHTML = '';
+    const rows = statsRows();
+    if (!rows.length) { ul.innerHTML = '<li><span>Dar nėra matavimų</span></li>'; return; }
+    for (const r of rows) {
+      const li = document.createElement('li');
+      const a = document.createElement('span'); a.textContent = r.g;
+      const b = document.createElement('b'); b.textContent = statLine(r); b.style.textAlign = 'right';
+      li.append(a, b); li.onclick = () => setFreq(r.mean, true); ul.appendChild(li);
+    }
   }
   function drawHist(){
+    drawStats();
     const ul = $('hist'); ul.innerHTML = '';
     if (!hist.length) { ul.innerHTML = '<li><span>Tuščia</span></li>'; return; }
     for (const h of hist) {
@@ -490,7 +529,7 @@ const TT = (() => {
       const left = document.createElement('span');
       left.textContent = d.toLocaleTimeString('lt-LT', { hour: '2-digit', minute: '2-digit' }) + ' · ' + (h.g || '—') + ' · ' + (h.kind === 'grojant' ? 'grojant' : 'bakst.');
       const right = document.createElement('b');
-      right.textContent = fmt(h.f) + ' Hz' + (isNaN(h.t60) || h.t60 == null ? '' : ' · ' + h.t60.toFixed(1) + ' s');
+      right.textContent = fmt(h.f) + ' Hz' + (isNaN(h.t60) || h.t60 == null ? '' : ' · ' + h.t60.toFixed(1) + ' s') + (h.taps ? ' · ' + h.taps + ' bakst.' + (h.tapSpread >= 0 ? ' ±' + (h.tapSpread / 2).toFixed(2) : '') : '');
       li.append(left, right);
       li.onclick = () => setFreq(h.f, true);
       ul.appendChild(li);
@@ -503,10 +542,25 @@ const TT = (() => {
     clearArm = Date.now(); b.textContent = 'Spauskite dar kartą, kad išvalytumėte';
     setTimeout(() => { if (clearArm && Date.now() - clearArm >= 3000) { b.textContent = 'Išvalyti'; clearArm = 0; } }, 3100);
   };
+  function histText(){
+    const L = ['Taurės tonas – matavimai ' + new Date().toLocaleString('lt-LT'), '', 'PALYGINIMAS'];
+    for (const r of statsRows()) L.push(r.g + ': ' + statLine(r));
+    L.push('', 'ISTORIJA (laikas; taurė; būdas; Hz; skambėjimas s; bakstelėjimai; atskiri bakstelėjimai)');
+    for (const h of hist.slice().reverse()) L.push([new Date(h.t).toLocaleTimeString('lt-LT'), h.g || '—', h.kind === 'grojant' ? 'grojant' : 'bakst.', h.f.toFixed(3),
+      (h.t60 == null || isNaN(h.t60)) ? '' : h.t60.toFixed(1), h.taps || '', (h.perTap || []).map(v => v.toFixed(2)).join(' ')].join('; '));
+    return L.join('\n');
+  }
+  $('copyHist').onclick = async () => {
+    const t = histText(), box = $('copyBox');
+    box.value = t; box.style.display = '';
+    try { await navigator.clipboard.writeText(t); $('copyHist').textContent = 'Nukopijuota ✓'; }
+    catch (e) { box.select(); $('copyHist').textContent = 'Pažymėkite tekstą ir kopijuokite'; }
+    setTimeout(() => $('copyHist').textContent = 'Kopijuoti viską', 2500);
+  };
   drawHist();
 
   // ---------- recording ----------
-  let recording = false, finishRec = null, lastRes = null, selPeak = null;
+  let recording = false, finishRec = null, lastRes = null, selPeak = null, lastEntry = null, lastRec = null;
   async function listMics(){
     try {
       const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
@@ -594,17 +648,31 @@ const TT = (() => {
       $('resCard').style.display = '';
       $('resInfo').textContent = 'Bakstelėjimų: ' + r.taps + ' · analizuota atkarpų: ' + r.segs + ' (' + r.segSec.map(s => s.toFixed(1)).join(', ') + ' s) · ' + fs + ' Hz';
       selPeak = r.best || r.peaks[0];
-      drawPeaks(); drawSpec();
+      lastRec = { x, fs }; $('wavBtn').disabled = false;
+      lastEntry = selPeak ? addHist('bakst', selPeak.f, selPeak.t60, entryExtra(selPeak, r)) : null;
+      drawPeaks(); drawSpec(); drawTaps();
       if (selPeak) setFreq(selPeak.f, true);
     }, 30);
   }
+  function entryExtra(p, r){
+    const pt = p.perTap || [];
+    return { taps: r.taps, perTap: pt.map(v => Math.round(v * 1000) / 1000), tapSpread: pt.length > 1 ? spreadOf(pt) : undefined };
+  }
+  function drawTaps(){
+    const pt = (selPeak && selPeak.perTap) || [];
+    $('tapInfo').textContent = !pt.length ? '' : 'Atskiri bakstelėjimai: ' + pt.map(fmt).join(' · ') + (pt.length > 1 ? ' (skirtumas ' + spreadOf(pt).toFixed(2) + ' Hz)' : '');
+  }
+  $('glassName').onchange = () => { if (lastEntry) { lastEntry.g = $('glassName').value.trim(); saveHist(); drawHist(); } };
   function drawPeaks(){
     const box = $('peaks'); box.innerHTML = '';
     for (const p of lastRes.peaks) {
       const b = document.createElement('button');
       b.className = 'peak' + (p === selPeak ? ' sel' : '');
       b.innerHTML = '<b>' + fmt(p.f) + '</b><span class="small">' + p.db.toFixed(0) + ' dB · ' + (isNaN(p.t60) ? '—' : (p.t60 >= 60 ? '>60' : p.t60.toFixed(1)) + ' s') + '</span>';
-      b.onclick = () => { selPeak = p; drawPeaks(); drawSpec(); setFreq(p.f, true); };
+      b.onclick = () => {
+        selPeak = p; drawPeaks(); drawSpec(); drawTaps(); setFreq(p.f, true);
+        if (lastEntry && hist.includes(lastEntry)) { Object.assign(lastEntry, { f: p.f, t60: p.t60 }, entryExtra(p, lastRes)); saveHist(); drawHist(); }
+      };
       box.appendChild(b);
     }
   }
@@ -623,7 +691,22 @@ const TT = (() => {
       g.beginPath(); g.arc(x, yOf(p.db), 7, 0, 7); g.fill();
     }
   }
-  $('saveBtn').onclick = () => { if (selPeak) addHist('bakst', selPeak.f, selPeak.t60); };
+  $('saveBtn').onclick = () => {
+    if (lastEntry && hist.includes(lastEntry)) { hist.splice(hist.indexOf(lastEntry), 1); lastEntry = null; saveHist(); drawHist(); $('saveBtn').textContent = 'Pašalinta'; setTimeout(() => $('saveBtn').textContent = 'Neįskaityti', 2000); }
+  };
+  $('wavBtn').onclick = () => {
+    if (!lastRec) return;
+    const { x, fs } = lastRec, N = x.length, b = new DataView(new ArrayBuffer(44 + N * 2));
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); b.setUint32(4, 36 + N * 2, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+    b.setUint32(24, fs, true); b.setUint32(28, fs * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, 'data'); b.setUint32(40, N * 2, true);
+    for (let i = 0; i < N; i++) b.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.round(x[i] * 32767))), true);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+    const d = new Date(), pad = v => String(v).padStart(2, '0');
+    a.download = 'taure-' + ($('glassName').value.trim().replace(/[^\w-]+/g, '_') || 'irasas') + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.wav';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
 
   setLevel(10); showFreq(); tick();
 })();
