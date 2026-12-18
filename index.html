@@ -59,9 +59,9 @@
 
 <div class="card">
   <h2>1. Klausyti</h2>
-  <button id="recBtn" class="big rec">🎙 Klausyti (5 s)</button>
+  <div class="row"><button id="recBtn" class="big rec">🎙 Klausyti</button><select id="recLen" style="flex:0 0 86px;min-height:60px"><option value="10">10 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></div>
   <div class="meter"><div id="meter"></div></div>
-  <div id="recInfo" class="small">Spauskite ir 3–4 kartus kas ~1 s bakstelėkite taurės kraštą nagu.</div>
+  <div id="recInfo" class="small">Spauskite ir bakstelėkite taurės kraštą nagu. Palaukite, kol nuslops, tada vėl. Užtenka 3–4 kartų; spauskite mygtuką dar kartą, kad baigtumėte anksčiau.</div>
   <div class="row" style="margin-top:6px">
     <select id="micSel" style="display:none"></select>
   </div>
@@ -207,7 +207,7 @@ const TT = (() => {
     for (let i = 0; i < onsets.length; i++) {
       const s = onsets[i] + Math.round(0.02 * fs);
       const nextOn = i + 1 < onsets.length ? onsets[i + 1] - Math.round(0.005 * fs) : x.length;
-      const end = Math.min(nextOn, s + Math.round(2.0 * fs), x.length);
+      const end = Math.min(nextOn, s + Math.round(5.0 * fs), x.length);
       if (end - s >= 0.08 * fs) segs.push([s, end]);
     }
     return { segs, taps: onsets.length, floor, max };
@@ -288,7 +288,7 @@ const TT = (() => {
       if (ok) cand.push(k);
     }
     cand.sort((a, b) => P[b] - P[a]);
-    cand = cand.slice(0, 8);
+    cand = cand.slice(0, 5);
     let Pmax = 0; for (let k = kLo; k <= kHi; k++) Pmax = Math.max(Pmax, P[k]);
     const peaks = cand.map(k => {
       const f = refine(wsegs, k * df, df * 1.2, fs);
@@ -506,7 +506,7 @@ const TT = (() => {
   drawHist();
 
   // ---------- recording ----------
-  let recording = false, lastRes = null, selPeak = null;
+  let recording = false, finishRec = null, lastRes = null, selPeak = null;
   async function listMics(){
     try {
       const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
@@ -520,7 +520,7 @@ const TT = (() => {
     } catch (e) {}
   }
   $('recBtn').onclick = async () => {
-    if (recording) return;
+    if (recording) { if (finishRec) finishRec(); return; }
     stop(0.02);
     const info = $('recInfo');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { info.textContent = 'Mikrofonas čia nepasiekiamas. Įkelkite įrašą žemiau.'; return; }
@@ -531,7 +531,7 @@ const TT = (() => {
       if ($('micSel').value) a.deviceId = { exact: $('micSel').value };
       stream = await navigator.mediaDevices.getUserMedia({ audio: a });
     } catch (e) {
-      info.textContent = 'Mikrofonas neleidžiamas (' + e.name + '). Įkelkite įrašą: telefono diktofonu įrašykite 5 s bakstelėjimų ir pasirinkite failą žemiau.';
+      info.textContent = 'Mikrofonas neleidžiamas (' + e.name + '). Įkelkite įrašą: telefono diktofonu įrašykite kelis bakstelėjimus ir pasirinkite failą žemiau.';
       return;
     }
     listMics();
@@ -540,7 +540,7 @@ const TT = (() => {
     const src = c.createMediaStreamSource(stream);
     const proc = c.createScriptProcessor(4096, 1, 1);
     const mute = c.createGain(); mute.gain.value = 0;
-    const chunks = []; let n = 0; const need = Math.round(c.sampleRate * 5);
+    const chunks = []; let n = 0; const recSec = +$('recLen').value || 20, need = Math.round(c.sampleRate * recSec);
     const t0 = performance.now();
     let peakHold = 0;
     proc.onaudioprocess = ev => {
@@ -551,16 +551,18 @@ const TT = (() => {
       peakHold = Math.max(peakHold, m);
       const dbv = 20 * Math.log10(m + 1e-9);
       $('meter').style.width = Math.max(0, Math.min(100, (dbv + 60) / 60 * 100)) + '%';
-      btn.textContent = '🔴 Klausau… ' + Math.max(0, 5 - (performance.now() - t0) / 1000).toFixed(1) + ' s';
+      btn.textContent = '⏹ Baigti · liko ' + Math.max(0, recSec - (performance.now() - t0) / 1000).toFixed(0) + ' s';
       if (n >= need) finish();
     };
     src.connect(proc); proc.connect(mute); mute.connect(c.destination);
-    info.textContent = 'Bakstelėkite taurės kraštą nagu 3–4 kartus, kas ~1 s.';
+    info.textContent = 'Bakstelėkite, palaukite kol nuslops, vėl bakstelėkite. Baigę spauskite „Baigti“.';
+    finishRec = finish;
     function finish(){
-      recording = false;
+      if (!recording) return;
+      recording = false; finishRec = null;
       try { src.disconnect(); proc.disconnect(); mute.disconnect(); } catch (e) {}
       stream.getTracks().forEach(t => t.stop());
-      btn.classList.remove('on'); btn.textContent = '🎙 Klausyti dar kartą (5 s)';
+      btn.classList.remove('on'); btn.textContent = '🎙 Klausyti dar kartą';
       $('meter').style.width = '0';
       const x = new Float32Array(n); let o = 0; for (const ch of chunks) { x.set(ch, o); o += ch.length; }
       if (peakHold < 0.003) { info.textContent = 'Labai tylu. Ar adapteris ištrauktas? Ar mikrofonas leidžiamas?'; return; }
@@ -574,8 +576,8 @@ const TT = (() => {
       const c = getCtx();
       const buf = await c.decodeAudioData(await f.arrayBuffer());
       let x = buf.getChannelData(0);
-      const maxN = Math.round(buf.sampleRate * 12);
-      if (x.length > maxN) { info.textContent = 'Įrašas ilgas, naudoju pirmas 12 s.'; x = x.slice(0, maxN); }
+      const maxN = Math.round(buf.sampleRate * 60);
+      if (x.length > maxN) { info.textContent = 'Įrašas ilgas, naudoju pirmas 60 s.'; x = x.slice(0, maxN); }
       runAnalysis(x, buf.sampleRate);
     } catch (err) { info.textContent = 'Nepavyko perskaityti failo (' + err.name + ').'; }
     e.target.value = '';
