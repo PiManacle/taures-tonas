@@ -427,7 +427,7 @@ const TT = (() => {
 
 (() => {
   const $ = id => document.getElementById(id);
-  const VERSION = '2026-12-21 F', HOT = 80, HOT_SEC = 10;
+  const VERSION = '2026-12-21 G', HOT = 80, HOT_SEC = 10;
   const store = {
     get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
@@ -490,23 +490,22 @@ const TT = (() => {
     store.set('freq', freq);
     showFreq();
   }
-  // Speed-sensitive dial: a slow drag moves hundredths of a hertz, a hard swipe hundreds of hertz.
-  // The ruler zooms with the speed, so its marks stay under the finger.
-  const DIAL_LO = 200, DIAL_HI = 2000;
-  const hzPerPx = v => Math.min(4, 0.01 * (1 + Math.pow(v / 0.08, 1.6)));   // v in px per ms
-  let zoom = 90, zoomTo = 90, dialKey = '';
+  // Dial with a fixed scale. Only the speed changes: a slow drag creeps by hundredths of a hertz,
+  // a normal drag follows the finger, a hard swipe runs ahead of it and glides to a stop.
+  const DIAL_LO = 200, DIAL_HI = 2000, PX = 12, TOP = 5;   // PX: ruler pixels per Hz, TOP: fastest ruler, px per ms
+  const ratio = v => Math.min(2.2, 0.1 * (1 + Math.pow(v / 0.1, 1.4)));   // ruler travel per finger travel at finger speed v
+  let dialKey = '', dialU = 0;   // dialU: current ruler speed, px per ms
   function drawDial(force){
-    const f = curFreq(), key = f + '|' + zoom.toFixed(2); if (key === dialKey && !force) return; dialKey = key;
+    const f = curFreq(), key = f + '|' + dialU.toFixed(1); if (key === dialKey && !force) return; dialKey = key;
     const [g, w, h] = fit($('dial')); if (!w) return;
-    g.textAlign = 'center'; g.font = '600 13px system-ui';
-    let q = 10; while (10 / q * zoom < 60) q /= 10;          // q = marks per Hz; every 10th mark is labelled
-    for (let k = Math.ceil((f - w / 2 / zoom) * q); k <= (f + w / 2 / zoom) * q; k++) {
-      if (k <= 0) continue;
-      const x = w / 2 + (k / q - f) * zoom, one = k % 10 === 0, half = k % 5 === 0;
-      g.globalAlpha = Math.max(0.12, 1 - Math.abs(x - w / 2) / (w / 2));
-      g.fillStyle = one ? C.fg : C.dim;
-      g.fillRect(x - (one ? 1 : .5), 0, one ? 2 : 1, h * (one ? .42 : half ? .3 : .18));
-      if (one) g.fillText(Math.round(k / q), x, h - 9);
+    g.textAlign = 'center'; g.font = '600 14px system-ui';
+    const calmTicks = Math.max(0.2, 1 - Math.abs(dialU) / 2.5);   // small marks fade at speed instead of flickering
+    for (let k = Math.max(1, Math.ceil(f - w / 2 / PX - 2)); k <= f + w / 2 / PX + 2; k++) {
+      const x = w / 2 + (k - f) * PX, ten = k % 10 === 0, five = k % 5 === 0;
+      g.globalAlpha = Math.max(0.15, 1 - Math.abs(x - w / 2) / (w / 1.7)) * (ten ? 1 : calmTicks);
+      g.fillStyle = ten ? C.fg : C.dim;
+      g.fillRect(x - (ten ? 1 : .5), 0, ten ? 2 : 1, h * (ten ? .42 : five ? .32 : .2));
+      if (ten) g.fillText(k, x, h - 9);
     }
     g.globalAlpha = 1; g.fillStyle = C.gold; g.fillRect(w / 2 - 1.5, 0, 3, h * .58);
     $('dial').setAttribute('aria-valuenow', fmt(f));
@@ -517,38 +516,39 @@ const TT = (() => {
   }
   let halt = () => {};
   {
-    const el = $('dial'); let on = false, live = false, fling = false, x0 = 0, x = 0, tm = 0, v = 0, f = 0, raf = 0, last = 0;
-    const move = dx => {   // finger to the right pulls lower frequencies in, like a real tuning dial
-      const sp = Math.abs(v); f -= dx * hzPerPx(sp);
-      f = Math.min(Math.max(DIAL_HI, freq), Math.max(Math.min(DIAL_LO, freq), f));
-      zoomTo = Math.min(90, 1 / hzPerPx(sp));
+    const el = $('dial'); let on = false, live = false, glide = false, x0 = 0, x = 0, tm = 0, v = 0, f = 0, raf = 0, last = 0;
+    const roll = px => {   // finger to the right pulls lower frequencies in, like a real tuning dial
+      const f1 = f; f = Math.min(Math.max(DIAL_HI, freq), Math.max(Math.min(DIAL_LO, freq), f - px / PX));
       setFreq(Math.round(f * 100) / 100);
+      return f !== f1;
     };
+    const speed = () => Math.max(-TOP, Math.min(TOP, v * ratio(Math.abs(v))));
     const frame = t => {
-      const dt = Math.min(40, t - last || 16); last = t;
-      if (fling) {
-        const dx = v * dt; v *= Math.exp(-dt / 260);
-        const f1 = f; move(dx);
-        if (Math.abs(v) < 0.06 || f === f1) fling = false;
-      } else if (live && t - tm > 60) { v *= 0.7; zoomTo = Math.min(90, 1 / hzPerPx(Math.abs(v))); }   // finger resting
-      if (!on && !fling) zoomTo = 90;
-      zoom *= Math.pow(zoomTo / zoom, 1 - Math.exp(-dt / 90));
-      if (Math.abs(zoom / zoomTo - 1) < .01) zoom = zoomTo;
+      const dt = Math.min(40, Math.max(1, t - last)); last = t;
+      if (glide) {
+        const more = roll(dialU * dt);
+        dialU *= Math.exp(-dt / 650); dialU -= Math.sign(dialU) * Math.min(Math.abs(dialU), dt * 0.0004);
+        if (!more || Math.abs(dialU) < 0.02) glide = false;
+      } else if (!on || t - tm > 60) { v = 0; dialU = 0; }
       drawDial();
-      raf = on || fling || zoom !== zoomTo ? requestAnimationFrame(frame) : 0;
+      raf = on || glide ? requestAnimationFrame(frame) : 0;
+      if (!raf) { dialU = 0; drawDial(); }
     };
-    const run = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
-    halt = () => { fling = false; };
-    el.addEventListener('pointerdown', e => { fling = false; on = true; live = false; x0 = x = e.clientX; tm = e.timeStamp; v = 0; run(); });
+    halt = () => { glide = false; };
+    el.addEventListener('pointerdown', e => {
+      glide = false; on = true; live = false; x0 = x = e.clientX; tm = e.timeStamp; v = 0; dialU = 0;
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    });
     el.addEventListener('pointermove', e => {
       if (!on) return;
       if (!live) { if (Math.abs(e.clientX - x0) < 6) return; live = true; f = curFreq(); x = e.clientX; tm = e.timeStamp; try { el.setPointerCapture(e.pointerId); } catch (err) {} return; }
       const dt = e.timeStamp - tm, dx = e.clientX - x; if (dt <= 0 || !dx) return;
       v += (dx / dt - v) * Math.min(1, dt / 30); x = e.clientX; tm = e.timeStamp;
-      move(dx);
+      dialU = speed();
+      roll(Math.max(-TOP * dt, Math.min(TOP * dt, dx * ratio(Math.abs(v)))));
     });
-    // A hard swipe keeps rolling after release, but never while a tone is playing.
-    el.addEventListener('pointerup', e => { if (live && !osc && e.timeStamp - tm < 60 && Math.abs(v) > 0.6) fling = true; on = live = false; });
+    // A quick swipe glides on after release, but never while a tone is playing.
+    el.addEventListener('pointerup', e => { if (live && !osc && e.timeStamp - tm < 60 && Math.abs(v) > 0.4) { dialU = speed(); glide = true; } on = live = false; });
     for (const t of ['pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { on = live = false; });
   }
   $('dial').onkeydown = e => { const d = { ArrowRight: .1, ArrowUp: .1, ArrowLeft: -.1, ArrowDown: -.1 }[e.key]; if (d) { e.preventDefault(); setFreq(curFreq() + d); } };
