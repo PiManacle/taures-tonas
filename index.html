@@ -217,7 +217,18 @@
   </div>
   <div id="vol2" class="bar" role="slider" tabindex="0" aria-label="Intensyvumas" aria-valuemin="0" aria-valuemax="100"><div></div></div>
   <button id="holdBtn"><div id="singMeter"></div><span id="holdTxt">Įjungti balsą į taurę</span></button>
+  <button class="nav" id="muteHelp">Kolonėlė tyli?</button>
 </div></section>
+<dialog id="dlgMute">
+  <h2>Kolonėlė tyli</h2>
+  <ol>
+    <li>Paspauskite „Paleisti garsą iš naujo“. Turite išgirsti 2 s toną iš kolonėlės.</li>
+    <li>Jei tyla, paspauskite telefono garsumo mygtuką, atidarykite garso išvesties pasirinkimą ir pasirinkite UGREEN. „Android“ garsą dažnai nukreipia į ką tik įkištą DJI.</li>
+    <li>Jei UGREEN ten nėra, išjunkite ir vėl įjunkite telefono Bluetooth, DJI palikę įkištą.</li>
+  </ol>
+  <button class="main" id="muteFix">Paleisti garsą iš naujo</button>
+  <button class="plain" data-close>Uždaryti</button>
+</dialog>
 <dialog id="dlgSing">
   <h2>Dainavimo režimas</h2>
   <ol>
@@ -500,7 +511,7 @@ function offTarget(f, goal){
 
 (() => {
   const $ = id => document.getElementById(id);
-  const VERSION = '2026-12-21 N', HOT = 80, HOT_SEC = 10;
+  const VERSION = '2026-12-21 O', HOT = 80, HOT_SEC = 10;
   const store = {
     get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
@@ -520,6 +531,12 @@ function offTarget(f, goal){
     if (!ctx) { session('playback'); ctx = new (window.AudioContext || window.webkitAudioContext)(); }
     if (ctx.state !== 'running') ctx.resume();
     return ctx;
+  }
+  // An output opened before the USB microphone or Bluetooth changed can stay tied to the old route, so open a new one.
+  function freshCtx(){
+    stopKeepAlive(); const old = ctx; ctx = null;
+    if (old) old.close().catch(() => {});
+    return getCtx();
   }
   // Relative horizontal drag: a tap or a vertical page swipe never changes the value.
   function dragX(el, start, move){
@@ -1065,11 +1082,22 @@ function offTarget(f, goal){
     try {
       const st = await openMic(ext);
       if (sing !== s) { st.getTracks().forEach(t => t.stop()); return; }
-      micExt = ext && !!extDev; attachMic(st);
+      micExt = ext && !!extDev; rebuild(st);
       singSay(micExt ? 'Įjungtas išorinis mikrofonas' : 'Įjungtas telefono mikrofonas', 2000);
     } catch (e) { if (sing === s) { closeSing(); say('Mikrofono įjungti nepavyko. Atidarykite dainavimą iš naujo.'); } }
     finally { opening = false; if (sing) showMics(); }
   }
+  function rebuild(st){
+    const s = sing, old = s.n; s.held = false; s.lock = s.open = false; s.ref = null; s.refEnd = 0;
+    try { old.osc.stop(); } catch (e) {}
+    s.n = singGraph(); attachMic(st);
+  }
+  function restartSound(){
+    if (!sing || opening) return;
+    release(); sing.n.src.disconnect(); rebuild(sing.stream);
+  }
+  $('muteHelp').onclick = () => $('dlgMute').showModal();
+  $('muteFix').onclick = () => { restartSound(); $('singRef').onclick(); };
   function attachMic(st){
     const s = sing, n = s.n; s.stream = st; n.src = ctx.createMediaStreamSource(st);
     n.src.connect(n.ear); n.src.connect(n.b1);
@@ -1079,6 +1107,8 @@ function offTarget(f, goal){
   // Chrome on Android does not always report plugging in, so look once a second while singing is open.
   async function watchMics(){
     const s = sing; if (!s) return;
+    // The audio clock standing still means the output died with the device it was opened on.
+    if (!opening && ctx) { if (ctx.currentTime === s.clock) { restartSound(); singSay('Garsas paleistas iš naujo. Įjunkite balsą dar kartą.', 4000); } s.clock = ctx.currentTime; }
     if (!opening) {
       const had = extDev;
       try { await findMics(); } catch (e) {}
@@ -1091,19 +1121,8 @@ function offTarget(f, goal){
   }
   $('micIn').onclick = () => { if (micExt) useMic(false); }; $('micExt').onclick = () => { if (!micExt) useMic(true); };
   function singSay(t, ms){ $('singTip').textContent = t; $('singTip').classList.remove('good'); sayUntil = performance.now() + ms; }
-  async function openSing(){
-    if (sing || opening || recording) return;
-    halt(); stop(0.02); opening = true;
-    const c = getCtx(); let stream;
-    try { stream = await openMic(micExt); }
-    catch (e) {
-      opening = false; session('playback');
-      say('Dainavimui reikia mikrofono. Leiskite jį telefono nustatymuose.'); return;
-    }
-    opening = false;
-    if (document.hidden) { stream.getTracks().forEach(t => t.stop()); return; }
-    if (c.state !== 'running') c.resume();
-    listMics(); keepAwake(); startKeepAlive();
+  function singGraph(){
+    const c = freshCtx(); startKeepAlive();
     const n = { ear: c.createAnalyser(), b1: c.createBiquadFilter(), b2: c.createBiquadFilter(), drive: c.createGain(), lim: c.createWaveShaper(), out: c.createAnalyser(), post: c.createBiquadFilter(), voice: c.createGain(), rect: c.createWaveShaper(), slow: c.createBiquadFilter(), env: c.createWaveShaper(), osc: c.createOscillator(), amp: c.createGain(), tone: c.createGain(), mix: c.createGain(), band: c.createAnalyser(), gate: c.createGain(), send: c.createGain(), vol: c.createGain(), mer: c.createChannelMerger(2) };
     n.ear.fftSize = 4096; n.out.fftSize = 2048; n.band.fftSize = 4096; n.gate.gain.value = 0;
     for (const b of [n.b1, n.b2, n.post]) { b.type = 'bandpass'; b.frequency.value = freq; b.Q.value = 5; }
@@ -1120,6 +1139,21 @@ function offTarget(f, goal){
     n.osc.connect(n.amp); n.amp.connect(n.tone); n.tone.connect(n.mix); n.osc.start();
     n.lim.connect(n.post); n.post.connect(n.voice); n.voice.connect(n.mix);
     n.mix.connect(n.gate); n.gate.connect(n.out); n.gate.connect(n.send); n.send.connect(n.vol); n.vol.connect(n.mer, 0, 0); n.vol.connect(n.mer, 0, 1); n.mer.connect(c.destination);
+    return n;
+  }
+  async function openSing(){
+    if (sing || opening || recording) return;
+    halt(); stop(0.02); opening = true;
+    getCtx(); let stream;
+    try { stream = await openMic(micExt); }
+    catch (e) {
+      opening = false; session('playback');
+      say('Dainavimui reikia mikrofono. Leiskite jį telefono nustatymuose.'); return;
+    }
+    opening = false;
+    if (document.hidden) { stream.getTracks().forEach(t => t.stop()); return; }
+    listMics(); keepAwake();
+    const n = singGraph();
     sing = { n, stream, held: false, x: new Float32Array(4096), y: new Float32Array(2048), last: 0, seen: 0, hz: null, lock: false, open: false, cal: 0, top: 0, shut: 0, needle: 0, inSince: 0, ref: null };
     setLevel(level);
     showFix(); $('singGoal').textContent = fmt(freq) + ' Hz'; $('singGlass').textContent = glass() ? '· ' + glass() : '';
@@ -1135,7 +1169,7 @@ function offTarget(f, goal){
     s.stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
     setTimeout(() => { try { s.n.osc.stop(); } catch (e) {} Object.values(s.n).forEach(x => { try { x.disconnect(); } catch (e) {} }); }, 200);
     session('playback');
-    $('sing').classList.remove('open'); if ($('dlgSing').open) $('dlgSing').close();
+    $('sing').classList.remove('open'); for (const d of ['dlgSing', 'dlgMute']) if ($(d).open) $(d).close();
     if (history.state && history.state.sing) history.back();
   }
   $('singBtn').onclick = openSing; $('singClose').onclick = closeSing;
