@@ -85,6 +85,7 @@
   #sing.open { display:block; }
   #sing .in { max-width:520px; height:100%; margin:0 auto; display:flex; flex-direction:column; gap:10px; padding:calc(8px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
   #sing h2 { margin:0; }
+  #fixBtn.on { background:var(--gold); color:var(--ink); }
   #gauge { flex:1 1 0; min-height:130px; width:100%; display:block; }
   #singHz { text-align:center; font-size:46px; line-height:1; font-weight:700; font-variant-numeric:tabular-nums; }
   #singTip { text-align:center; min-height:46px; font-size:17px; }
@@ -200,7 +201,7 @@
 </div>
 <section id="sing" aria-label="Dainavimo režimas"><div class="in">
   <div class="row"><h2 class="grow">Dainavimas</h2><button id="singRef">Duoti toną</button><button id="singClose">Baigti</button></div>
-  <div class="small">Tikslas <b id="singGoal" style="color:var(--gold);font-size:17px"></b> <span id="singGlass"></span></div>
+  <div class="row"><div class="small grow">Tikslas <b id="singGoal" style="color:var(--gold);font-size:17px"></b> <span id="singGlass"></span></div><button id="fixBtn"></button></div>
   <canvas id="gauge"></canvas>
   <div id="singHz">–</div>
   <div id="singTip"></div>
@@ -220,7 +221,7 @@
     <li>Telefoną laikykite prie burnos ir kuo toliau nuo garsiakalbio. Jei ima švilpti, spauskite STOP.</li>
     <li>Pradėkite nuo mažo intensyvumo, užsidėkite ausines ir akinius.</li>
   </ol>
-  <p class="small">Galima dainuoti ir lygiai oktava žemiau.</p>
+  <p class="small">Galima dainuoti ir lygiai oktava žemiau. Įjungus „Taisyti“ ir pataikius iki 5 Hz, į taurę eina tikslus tonas, kurio garsumas seka jūsų balsą.</p>
   <button class="main" data-close>Supratau</button>
 </dialog>
 <button id="newVer">Yra nauja versija. Atnaujinti</button>
@@ -494,7 +495,7 @@ function offTarget(f, goal){
 
 (() => {
   const $ = id => document.getElementById(id);
-  const VERSION = '2026-12-21 J', HOT = 80, HOT_SEC = 10;
+  const VERSION = '2026-12-21 L', HOT = 80, HOT_SEC = 10;
   const store = {
     get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
@@ -1046,7 +1047,7 @@ function offTarget(f, goal){
     if (document.hidden) { stream.getTracks().forEach(t => t.stop()); return; }
     if (c.state !== 'running') c.resume();
     listMics(); keepAwake(); startKeepAlive();
-    const n = { src: c.createMediaStreamSource(stream), ear: c.createAnalyser(), b1: c.createBiquadFilter(), b2: c.createBiquadFilter(), drive: c.createGain(), lim: c.createWaveShaper(), out: c.createAnalyser(), send: c.createGain(), vol: c.createGain(), mer: c.createChannelMerger(2) };
+    const n = { src: c.createMediaStreamSource(stream), ear: c.createAnalyser(), b1: c.createBiquadFilter(), b2: c.createBiquadFilter(), drive: c.createGain(), lim: c.createWaveShaper(), out: c.createAnalyser(), voice: c.createGain(), rect: c.createWaveShaper(), slow: c.createBiquadFilter(), env: c.createWaveShaper(), osc: c.createOscillator(), amp: c.createGain(), tone: c.createGain(), mix: c.createGain(), send: c.createGain(), vol: c.createGain(), mer: c.createChannelMerger(2) };
     n.ear.fftSize = 4096; n.out.fftSize = 2048;
     for (const b of [n.b1, n.b2]) { b.type = 'bandpass'; b.frequency.value = freq; b.Q.value = 5; }
     // Soft limiter: however loud the shout, the peak stays at 0.8, so its power stays close to a full tone's.
@@ -1054,10 +1055,17 @@ function offTarget(f, goal){
     n.lim.curve = curve;
     n.send.gain.value = 0; n.vol.gain.value = gainOf(level);
     n.src.connect(n.ear); n.src.connect(n.b1); n.b1.connect(n.b2); n.b2.connect(n.drive); n.drive.connect(n.lim);
-    n.lim.connect(n.out); n.lim.connect(n.send); n.send.connect(n.vol); n.vol.connect(n.mer, 0, 0); n.vol.connect(n.mer, 0, 1); n.mer.connect(c.destination);
-    sing = { n, stream, held: false, until: 0, x: new Float32Array(4096), y: new Float32Array(2048), last: 0, seen: 0, hz: null, needle: 0, inSince: 0, ref: null };
+    // Correction: a steady tone at exactly the glass frequency, its loudness following the voice.
+    const abs = new Float32Array(4097), up = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const v = i / 2048 - 1; abs[i] = Math.abs(v); up[i] = Math.tanh(18 * Math.max(0, v)); }
+    n.rect.curve = abs; n.env.curve = up; n.slow.type = 'lowpass'; n.slow.frequency.value = 12; n.slow.Q.value = -3;
+    n.osc.frequency.value = freq; n.amp.gain.value = 0; n.tone.gain.value = 0;
+    n.b2.connect(n.rect); n.rect.connect(n.slow); n.slow.connect(n.env); n.env.connect(n.amp.gain);
+    n.osc.connect(n.amp); n.amp.connect(n.tone); n.tone.connect(n.mix); n.osc.start();
+    n.lim.connect(n.voice); n.voice.connect(n.mix);
+    n.mix.connect(n.out); n.mix.connect(n.send); n.send.connect(n.vol); n.vol.connect(n.mer, 0, 0); n.vol.connect(n.mer, 0, 1); n.mer.connect(c.destination);
+    sing = { n, stream, held: false, until: 0, x: new Float32Array(4096), y: new Float32Array(2048), last: 0, seen: 0, hz: null, lock: false, needle: 0, inSince: 0, ref: null };
     if (!singSeen && level > 30) setLevel(30); else setLevel(level);
-    $('singGoal').textContent = fmt(freq) + ' Hz'; $('singGlass').textContent = glass() ? '· ' + glass() : '';
+    showFix(); $('singGoal').textContent = fmt(freq) + ' Hz'; $('singGlass').textContent = glass() ? '· ' + glass() : '';
     $('sing').classList.add('open'); history.pushState({ sing: 1 }, '');
     if (!singSeen) { singSeen = true; $('dlgSing').showModal(); }
     const mic = (stream.getAudioTracks()[0] || {}).label || '';
@@ -1070,7 +1078,7 @@ function offTarget(f, goal){
     release();
     const s = sing; sing = null;
     s.stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
-    setTimeout(() => Object.values(s.n).forEach(x => { try { x.disconnect(); } catch (e) {} }), 200);
+    setTimeout(() => { try { s.n.osc.stop(); } catch (e) {} Object.values(s.n).forEach(x => { try { x.disconnect(); } catch (e) {} }); }, 200);
     session('playback');
     $('sing').classList.remove('open'); if ($('dlgSing').open) $('dlgSing').close();
     if (history.state && history.state.sing) history.back();
@@ -1079,6 +1087,15 @@ function offTarget(f, goal){
   window.addEventListener('popstate', closeSing);
   window.addEventListener('pagehide', closeSing);
   document.addEventListener('visibilitychange', () => { if (document.hidden) closeSing(); });
+  const CATCH = 5, LOSE = 8;   // Hz from the glass where correction takes over and lets go
+  let fix = store.get('fix', '0') === '1';
+  function showFix(){ $('fixBtn').textContent = fix ? 'Taisyti: įjungta' : 'Taisyti: išjungta'; $('fixBtn').classList.toggle('on', fix); $('fixBtn').setAttribute('aria-pressed', fix); }
+  $('fixBtn').onclick = () => { fix = !fix; store.set('fix', fix ? '1' : '0'); showFix(); };
+  function setLock(on){
+    if (sing.lock === on) return;
+    sing.lock = on; const now = ctx.currentTime;
+    sing.n.tone.gain.setTargetAtTime(on ? 1 : 0, now, 0.03); sing.n.voice.gain.setTargetAtTime(on ? 0 : 1, now, 0.03);
+  }
   // One tap switches the voice on, the next one off.
   function hold(){
     if (!sing || sing.held) return;
@@ -1115,7 +1132,7 @@ function offTarget(f, goal){
     const [g, w, h] = fit($('gauge')); if (!w) return;
     const R = Math.min(w / 2 - 16, h - 34), cx = w / 2, cy = Math.min(h - 8, (h + R) / 2 + 8), A = v => -Math.PI / 2 + v * 1.25;
     const arc = (a, b, col, lw) => { g.beginPath(); g.arc(cx, cy, R, A(a), A(b)); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); };
-    g.lineCap = 'round'; arc(-1, 1, C.edge, 10); g.lineCap = 'butt'; arc(scale(-IN_TUNE), scale(IN_TUNE), good, 16);
+    g.lineCap = 'round'; arc(-1, 1, C.edge, 10); g.lineCap = 'butt'; if (fix) arc(scale(-CATCH), scale(CATCH), C.gold, 10); arc(scale(-IN_TUNE), scale(IN_TUNE), good, 16);
     g.fillStyle = C.dim; g.font = '600 13px system-ui'; g.textAlign = 'center';
     for (const m of [-50, -20, -5, 5, 20, 50]) { const a = A(scale(m)), r = R - 22; g.fillText((m > 0 ? '+' : '−') + Math.abs(m), cx + r * Math.cos(a), cy + r * Math.sin(a) + 4); }
     const a = A(sing.needle), col = !on ? C.edge : inTune ? good : C.gold;
@@ -1132,11 +1149,13 @@ function offTarget(f, goal){
       if (p) { const o = offTarget(p.f, freq); s.hz = s.hz !== null && s.k === o.k && Math.abs(o.hz - s.hz) < 15 ? s.hz + (o.hz - s.hz) * 0.6 : o.hz; s.k = o.k; s.seen = t; }
       else if (t - s.seen > 350) s.hz = null;
       const refOn = now < (s.refEnd || 0), on = s.hz !== null && !refOn, inTune = on && Math.abs(s.hz) <= IN_TUNE;
+      setLock(fix && on && Math.abs(s.hz) <= (s.lock ? LOSE : CATCH));
       s.inSince = inTune ? s.inSince || t : 0; s.on = on; s.inTune = inTune;
       $('singHz').textContent = on ? (Math.abs(s.hz) < 0.05 ? '' : s.hz > 0 ? '+' : '−') + (Math.abs(s.hz).toFixed(Math.abs(s.hz) < 10 ? 1 : 0)) + ' Hz' : '–';
       if (t > sayUntil) {
-        $('singTip').classList.toggle('good', inTune);
+        $('singTip').classList.toggle('good', inTune || s.lock);
         $('singTip').textContent = refOn ? 'Klausykite ir pataikykite į šį toną' : !on ? 'Dainuokite ilgą „ū“ arba „ā“'
+          : s.lock ? 'Pagauta! Programa laiko ' + fmt(freq) + ' Hz'
           : inTune ? 'Taip laikykite! ' + ((t - s.inSince) / 1000).toFixed(1) + ' s' + (s.k > 1 ? ' (oktava žemiau)' : '')
           : s.hz > 0 ? 'Per aukštai, dainuokite žemiau' : 'Per žemai, dainuokite aukščiau';
       }
