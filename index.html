@@ -72,6 +72,7 @@
   .vol .small { font-size:13px; }
   .bar { position:relative; height:42px; touch-action:pan-y; cursor:ew-resize; border-radius:13px; overflow:hidden; background:linear-gradient(90deg,var(--panel) 80%,#4a1418 80%); }
   .bar div { position:absolute; inset:0 auto 0 0; background:var(--gold); border-radius:13px 6px 6px 13px; }
+  #vol2 { background:var(--panel); }
   .bar.hot div { background:var(--hot); }
   .bar i { position:absolute; left:80%; top:0; bottom:0; width:2px; background:var(--hot); }
   .go { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
@@ -85,6 +86,9 @@
   #sing.open { display:block; }
   #sing .in { max-width:520px; height:100%; margin:0 auto; display:flex; flex-direction:column; gap:10px; padding:calc(8px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
   #sing h2 { margin:0; }
+  #micSeg button { font-size:15px; padding:0 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #micExt:not(:disabled):not(.sel) { color:var(--gold); box-shadow:inset 0 0 0 2px var(--gold); }
+  #micSeg button.sel { background:var(--gold); color:var(--ink); }
   #fixBtn.on { background:var(--gold); color:var(--ink); }
   #gauge { flex:1 1 0; min-height:130px; width:100%; display:block; }
   #singHz { text-align:center; font-size:46px; line-height:1; font-weight:700; font-variant-numeric:tabular-nums; }
@@ -193,7 +197,7 @@
 
   <details>
     <summary>Kiti nustatymai</summary>
-    <label class="opt"><span>10 s apsauga nuo 80 %<small>Nuo 80 % tonas pats nutyla po 10 s. Įsijungia iš naujo kaskart paleidus programėlę.</small></span><input id="protect" type="checkbox" checked></label>
+    <label class="opt"><span>10 s apsauga nuo 80 %<small>Galioja mygtukui „Groti“, ne dainavimui. Nuo 80 % tonas pats nutyla po 10 s. Įsijungia iš naujo kaskart paleidus programėlę.</small></span><input id="protect" type="checkbox" checked></label>
     <label class="opt"><span>Paleidus programėlę pradėti nuo 10 %<small>Išjungus prisimenamas paskutinis intensyvumas.</small></span><input id="start10" type="checkbox"></label>
   </details>
   <div class="small" id="ver" style="padding:12px 0"></div>
@@ -202,6 +206,7 @@
 <section id="sing" aria-label="Dainavimo režimas"><div class="in">
   <div class="row"><h2 class="grow">Dainavimas</h2><button id="singRef">Duoti toną</button><button id="singClose">Baigti</button></div>
   <div class="row"><div class="small grow">Tikslas <b id="singGoal" style="color:var(--gold);font-size:17px"></b> <span id="singGlass"></span></div><button id="fixBtn"></button></div>
+  <div class="seg" id="micSeg"><button id="micIn">Telefono mikrofonas</button><button id="micExt">Išorinis</button></div>
   <canvas id="gauge"></canvas>
   <div id="singHz">–</div>
   <div id="singTip"></div>
@@ -210,13 +215,13 @@
     <div><span class="volTxt" id="volTxt2">10 %</span><div class="small">intensyvumas</div></div>
     <button data-v="5">+5</button><button data-v="10">+10</button>
   </div>
-  <div id="vol2" class="bar" role="slider" tabindex="0" aria-label="Intensyvumas" aria-valuemin="0" aria-valuemax="100"><div></div><i></i></div>
+  <div id="vol2" class="bar" role="slider" tabindex="0" aria-label="Intensyvumas" aria-valuemin="0" aria-valuemax="100"><div></div></div>
   <button id="holdBtn"><div id="singMeter"></div><span id="holdTxt">Įjungti balsą į taurę</span></button>
 </div></section>
 <dialog id="dlgSing">
   <h2>Dainavimo režimas</h2>
   <ol>
-    <li>Taikykitės be garso: rodyklė visada rodo, ar dainuojate per žemai, ar per aukštai.</li>
+    <li>Pirma kelias sekundes padainuokite garsiai, dar neįjungę balso į taurę. Rodyklė parodys, ar pataikote, o programa prisitaikys prie jūsų garsumo.</li>
     <li>Paspauskite apatinį mygtuką, ir jūsų balsas eis į taurę. Paspaudus dar kartą nutyla.</li>
     <li>Telefoną laikykite prie burnos ir kuo toliau nuo garsiakalbio. Jei ima švilpti, spauskite STOP.</li>
     <li>Pradėkite nuo mažo intensyvumo, užsidėkite ausines ir akinius.</li>
@@ -495,7 +500,7 @@ function offTarget(f, goal){
 
 (() => {
   const $ = id => document.getElementById(id);
-  const VERSION = '2026-12-21 L', HOT = 80, HOT_SEC = 10;
+  const VERSION = '2026-12-21 N', HOT = 80, HOT_SEC = 10;
   const store = {
     get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
@@ -717,7 +722,7 @@ function offTarget(f, goal){
   $('helpBtn').onclick = () => $('dlgHelp').showModal();
   // The receiver or cable was connected or lost: never let a loud tone jump to another output.
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => {
-    if (sing) { release(); singSay('Pasikeitė garso įrenginys. Patikrinkite Bluetooth.', 4000); return; }
+    if (sing) return;   // watchMics handles it
     if (!osc) return;
     stop(0.01); lastMsg = 'Pasikeitė garso įrenginys, tonas sustabdytas'; tick();
   });
@@ -1028,18 +1033,70 @@ function offTarget(f, goal){
   // ---------- singing mode: phone microphone -> filter around the glass -> limiter -> glass ----------
   const good = css('--good'), IN_TUNE = 2;   // Hz
   let singSeen = false, sayUntil = 0;
+  // Android names: "USB audio", "Wired headset", "Speakerphone", "Headset earpiece"; newer versions give the product name.
+  let micExt = false, extDev = null, inDev = null;
+  const isBt = l => /bluetooth|hands-?free/i.test(l), isExt = l => /usb|dji|wired|wireless|headset mic|external|type-?c/i.test(l),
+    isIn = l => /default|communic|speaker|earpiece|built|internal|^phone|front|back|bottom|top\b|camcorder/i.test(l);
+  async function findMics(){
+    const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.label && !isBt(d.label));
+    extDev = list.find(d => isExt(d.label)) || null;
+    inDev = list.find(d => d !== extDev && /speaker|built|internal|^phone|bottom/i.test(d.label)) || null;
+    if (!extDev) extDev = list.find(d => !isIn(d.label)) || null;
+  }
+  async function openMic(ext){
+    session('auto');
+    // All voice processing must stay off: with it on, Android switches to call mode and leaves the Bluetooth speaker.
+    const get = id => navigator.mediaDevices.getUserMedia({ audio: Object.assign({ echoCancellation: false, noiseSuppression: false, autoGainControl: false }, id ? { deviceId: { exact: id } } : {}) });
+    try { await findMics(); } catch (e) {}
+    // With nothing plugged in, the system default is the phone's own microphone.
+    const dev = ext ? extDev : extDev ? inDev : null;
+    try { return await get(dev && dev.deviceId); } catch (e) { if (!dev || e.name === 'NotAllowedError') throw e; return get(); }
+  }
+  function showMics(){
+    const x = $('micExt');
+    x.disabled = !extDev; x.textContent = extDev ? 'Išorinis: ' + extDev.label : 'Išorinis neprijungtas';
+    x.classList.toggle('sel', micExt); $('micIn').classList.toggle('sel', !micExt);
+  }
+  async function useMic(ext){
+    if (!sing || opening) return;
+    opening = true; release();
+    const s = sing, old = s.stream; s.n.src.disconnect();
+    old.getTracks().forEach(t => { t.onended = null; t.stop(); });
+    try {
+      const st = await openMic(ext);
+      if (sing !== s) { st.getTracks().forEach(t => t.stop()); return; }
+      micExt = ext && !!extDev; attachMic(st);
+      singSay(micExt ? 'Įjungtas išorinis mikrofonas' : 'Įjungtas telefono mikrofonas', 2000);
+    } catch (e) { if (sing === s) { closeSing(); say('Mikrofono įjungti nepavyko. Atidarykite dainavimą iš naujo.'); } }
+    finally { opening = false; if (sing) showMics(); }
+  }
+  function attachMic(st){
+    const s = sing, n = s.n; s.stream = st; n.src = ctx.createMediaStreamSource(st);
+    n.src.connect(n.ear); n.src.connect(n.b1);
+    s.cal = s.top = 0; n.drive.gain.setTargetAtTime(12, ctx.currentTime, 0.05);
+    st.getAudioTracks()[0].onended = () => { if (sing !== s) return; if (micExt) { micExt = false; useMic(false); } else closeSing(); };
+  }
+  // Chrome on Android does not always report plugging in, so look once a second while singing is open.
+  async function watchMics(){
+    const s = sing; if (!s) return;
+    if (!opening) {
+      const had = extDev;
+      try { await findMics(); } catch (e) {}
+      if (sing !== s) return;
+      if (micExt && !extDev && !opening) { micExt = false; await useMic(false); singSay('Išorinis mikrofonas atjungtas, klausoma telefono', 4000); }
+      else if (!had && extDev) singSay('Prijungtas išorinis mikrofonas. Paspauskite „Išorinis“.', 4000);
+      showMics();
+    }
+    setTimeout(watchMics, 1000);
+  }
+  $('micIn').onclick = () => { if (micExt) useMic(false); }; $('micExt').onclick = () => { if (!micExt) useMic(true); };
   function singSay(t, ms){ $('singTip').textContent = t; $('singTip').classList.remove('good'); sayUntil = performance.now() + ms; }
   async function openSing(){
     if (sing || opening || recording) return;
     halt(); stop(0.02); opening = true;
     const c = getCtx(); let stream;
-    session('auto');
-    try {
-      // All voice processing must stay off: with it on, Android switches to call mode and leaves the Bluetooth speaker.
-      const a = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-      if ($('micSel').value) a.deviceId = { exact: $('micSel').value };
-      stream = await navigator.mediaDevices.getUserMedia({ audio: a });
-    } catch (e) {
+    try { stream = await openMic(micExt); }
+    catch (e) {
       opening = false; session('playback');
       say('Dainavimui reikia mikrofono. Leiskite jį telefono nustatymuose.'); return;
     }
@@ -1047,30 +1104,28 @@ function offTarget(f, goal){
     if (document.hidden) { stream.getTracks().forEach(t => t.stop()); return; }
     if (c.state !== 'running') c.resume();
     listMics(); keepAwake(); startKeepAlive();
-    const n = { src: c.createMediaStreamSource(stream), ear: c.createAnalyser(), b1: c.createBiquadFilter(), b2: c.createBiquadFilter(), drive: c.createGain(), lim: c.createWaveShaper(), out: c.createAnalyser(), voice: c.createGain(), rect: c.createWaveShaper(), slow: c.createBiquadFilter(), env: c.createWaveShaper(), osc: c.createOscillator(), amp: c.createGain(), tone: c.createGain(), mix: c.createGain(), send: c.createGain(), vol: c.createGain(), mer: c.createChannelMerger(2) };
-    n.ear.fftSize = 4096; n.out.fftSize = 2048;
-    for (const b of [n.b1, n.b2]) { b.type = 'bandpass'; b.frequency.value = freq; b.Q.value = 5; }
-    // Soft limiter: however loud the shout, the peak stays at 0.8, so its power stays close to a full tone's.
+    const n = { ear: c.createAnalyser(), b1: c.createBiquadFilter(), b2: c.createBiquadFilter(), drive: c.createGain(), lim: c.createWaveShaper(), out: c.createAnalyser(), post: c.createBiquadFilter(), voice: c.createGain(), rect: c.createWaveShaper(), slow: c.createBiquadFilter(), env: c.createWaveShaper(), osc: c.createOscillator(), amp: c.createGain(), tone: c.createGain(), mix: c.createGain(), band: c.createAnalyser(), gate: c.createGain(), send: c.createGain(), vol: c.createGain(), mer: c.createChannelMerger(2) };
+    n.ear.fftSize = 4096; n.out.fftSize = 2048; n.band.fftSize = 4096; n.gate.gain.value = 0;
+    for (const b of [n.b1, n.b2, n.post]) { b.type = 'bandpass'; b.frequency.value = freq; b.Q.value = 5; }
+    // Limiter driven hard, then filtered again: any loud note comes out as strong as the plain tone at the same intensity, and no stronger.
     const curve = new Float32Array(4097); for (let i = 0; i < 4097; i++) curve[i] = 0.8 * Math.tanh((i / 2048 - 1) * 8);
     n.lim.curve = curve;
     n.send.gain.value = 0; n.vol.gain.value = gainOf(level);
-    n.src.connect(n.ear); n.src.connect(n.b1); n.b1.connect(n.b2); n.b2.connect(n.drive); n.drive.connect(n.lim);
+    n.b1.connect(n.b2); n.b2.connect(n.band); n.b2.connect(n.drive); n.drive.connect(n.lim);
     // Correction: a steady tone at exactly the glass frequency, its loudness following the voice.
     const abs = new Float32Array(4097), up = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const v = i / 2048 - 1; abs[i] = Math.abs(v); up[i] = Math.tanh(18 * Math.max(0, v)); }
     n.rect.curve = abs; n.env.curve = up; n.slow.type = 'lowpass'; n.slow.frequency.value = 12; n.slow.Q.value = -3;
     n.osc.frequency.value = freq; n.amp.gain.value = 0; n.tone.gain.value = 0;
-    n.b2.connect(n.rect); n.rect.connect(n.slow); n.slow.connect(n.env); n.env.connect(n.amp.gain);
+    n.drive.connect(n.rect); n.rect.connect(n.slow); n.slow.connect(n.env); n.env.connect(n.amp.gain);
     n.osc.connect(n.amp); n.amp.connect(n.tone); n.tone.connect(n.mix); n.osc.start();
-    n.lim.connect(n.voice); n.voice.connect(n.mix);
-    n.mix.connect(n.out); n.mix.connect(n.send); n.send.connect(n.vol); n.vol.connect(n.mer, 0, 0); n.vol.connect(n.mer, 0, 1); n.mer.connect(c.destination);
-    sing = { n, stream, held: false, until: 0, x: new Float32Array(4096), y: new Float32Array(2048), last: 0, seen: 0, hz: null, lock: false, needle: 0, inSince: 0, ref: null };
-    if (!singSeen && level > 30) setLevel(30); else setLevel(level);
+    n.lim.connect(n.post); n.post.connect(n.voice); n.voice.connect(n.mix);
+    n.mix.connect(n.gate); n.gate.connect(n.out); n.gate.connect(n.send); n.send.connect(n.vol); n.vol.connect(n.mer, 0, 0); n.vol.connect(n.mer, 0, 1); n.mer.connect(c.destination);
+    sing = { n, stream, held: false, x: new Float32Array(4096), y: new Float32Array(2048), last: 0, seen: 0, hz: null, lock: false, open: false, cal: 0, top: 0, shut: 0, needle: 0, inSince: 0, ref: null };
+    setLevel(level);
     showFix(); $('singGoal').textContent = fmt(freq) + ' Hz'; $('singGlass').textContent = glass() ? '· ' + glass() : '';
     $('sing').classList.add('open'); history.pushState({ sing: 1 }, '');
     if (!singSeen) { singSeen = true; $('dlgSing').showModal(); }
-    const mic = (stream.getAudioTracks()[0] || {}).label || '';
-    if (/bluetooth|hands|headset/i.test(mic)) singSay('Klausoma per „' + mic + '“, ne per telefono mikrofoną.', 8000);
-    stream.getAudioTracks()[0].onended = closeSing;
+    attachMic(stream); if (micExt && !extDev) micExt = false; showMics(); watchMics();
     requestAnimationFrame(singFrame);
   }
   function closeSing(){
@@ -1100,24 +1155,19 @@ function offTarget(f, goal){
   function hold(){
     if (!sing || sing.held) return;
     if (ctx.state !== 'running') ctx.resume();
-    sing.held = true; sing.until = 0;
+    sing.held = true;
     const g = sing.n.send.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setTargetAtTime(1, now, 0.03);
     singLevel(); $('holdBtn').classList.add('on');
   }
   function release(){
     if (!sing || !sing.held) return;
-    sing.held = false; sing.until = 0;
+    sing.held = false;
     const g = sing.n.send.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setTargetAtTime(0, now, 0.015);
     $('holdBtn').classList.remove('on'); $('holdTxt').textContent = 'Įjungti balsą į taurę'; $('singMeter').style.transform = 'scaleX(0)';
   }
   function singLevel(){
     if (!sing) return;
-    const now = ctx.currentTime, g = sing.n.send.gain;
-    sing.n.vol.gain.setTargetAtTime(gainOf(level), now, 0.08);
-    if (!sing.held) return;
-    const need = $('protect').checked && level >= HOT;
-    if (need && !sing.until) { sing.until = now + HOT_SEC; g.setTargetAtTime(0, sing.until, 0.05); }
-    else if (!need && sing.until) { sing.until = 0; g.cancelScheduledValues(now); g.setTargetAtTime(1, now, 0.03); }
+    sing.n.vol.gain.setTargetAtTime(gainOf(level), ctx.currentTime, 0.08);
   }
   $('holdBtn').onclick = () => { if (sing) sing.held ? release() : hold(); };
   $('singRef').onclick = () => {   // two quiet seconds of the exact note, to sing along with
@@ -1145,25 +1195,36 @@ function offTarget(f, goal){
     if (t - s.last > 45) {
       s.last = t; s.n.ear.getFloatTimeDomainData(s.x);
       let e = 0; for (const v of s.x) e += v * v;
-      const p = Math.sqrt(e / s.x.length) > 0.006 ? sungPitch(s.x, ctx.sampleRate) : null;
+      const p = Math.sqrt(e / s.x.length) > 0.002 ? sungPitch(s.x, ctx.sampleRate) : null;
       if (p) { const o = offTarget(p.f, freq); s.hz = s.hz !== null && s.k === o.k && Math.abs(o.hz - s.hz) < 15 ? s.hz + (o.hz - s.hz) * 0.6 : o.hz; s.k = o.k; s.seen = t; }
       else if (t - s.seen > 350) s.hz = null;
       const refOn = now < (s.refEnd || 0), on = s.hz !== null && !refOn, inTune = on && Math.abs(s.hz) <= IN_TUNE;
+      s.n.band.getFloatTimeDomainData(s.x); let q = 0; for (const v of s.x) q += v * v; const lvl = Math.sqrt(q / s.x.length);
+      // While the voice is not yet sent, learn how loud it is; the speaker is silent then, so nothing else is measured.
+      const near = on && !refOn && Math.abs(s.hz) < 40 && lvl > 0.0002, was = s.cal;
+      if (!s.held && near) { s.cal += (lvl - s.cal) * (lvl > s.cal ? 0.3 : 0.05); s.top = s.cal; }
+      // Sent but quieter than before: half a second after the gate shut the speaker is silent too, so this is the voice. Learn it again.
+      s.shut = s.held && near && !s.open ? s.shut || t : 0;
+      if (s.shut && t - s.shut > 500 && lvl > (s.top || 0) * 0.05) { s.cal = lvl; s.shut = 0; }
+      if (s.cal !== was) s.n.drive.gain.setTargetAtTime(Math.min(300, Math.max(0.5, 0.36 / s.cal)), now, 0.05);
+      // Gate: only sound close to that loudness passes. The speaker heard back by the microphone is weaker, so it cannot keep itself going.
+      const ref = s.cal || 0.03, open = s.held && lvl > ref * (s.open ? 0.25 : 0.35);
+      if (open !== s.open) { s.open = open; s.n.gate.gain.setTargetAtTime(open ? 1 : 0, now, open ? 0.01 : 0.03); }
       setLock(fix && on && Math.abs(s.hz) <= (s.lock ? LOSE : CATCH));
       s.inSince = inTune ? s.inSince || t : 0; s.on = on; s.inTune = inTune;
       $('singHz').textContent = on ? (Math.abs(s.hz) < 0.05 ? '' : s.hz > 0 ? '+' : '−') + (Math.abs(s.hz).toFixed(Math.abs(s.hz) < 10 ? 1 : 0)) + ' Hz' : '–';
       if (t > sayUntil) {
         $('singTip').classList.toggle('good', inTune || s.lock);
         $('singTip').textContent = refOn ? 'Klausykite ir pataikykite į šį toną' : !on ? 'Dainuokite ilgą „ū“ arba „ā“'
+          : s.held && !s.open && Math.abs(s.hz) < 40 ? 'Per tylu, dainuokite garsiau'
           : s.lock ? 'Pagauta! Programa laiko ' + fmt(freq) + ' Hz'
           : inTune ? 'Taip laikykite! ' + ((t - s.inSince) / 1000).toFixed(1) + ' s' + (s.k > 1 ? ' (oktava žemiau)' : '')
           : s.hz > 0 ? 'Per aukštai, dainuokite žemiau' : 'Per žemai, dainuokite aukščiau';
       }
       if (s.held) {
         s.n.out.getFloatTimeDomainData(s.y); let m = 0; for (const v of s.y) m = Math.max(m, Math.abs(v));
-        $('singMeter').style.transform = 'scaleX(' + Math.min(1, m / 0.8) + ')';
-        if (s.until && now >= s.until) { release(); singSay('Apsauga: 10 s nuo 80 % baigėsi. Paspauskite iš naujo.', 3000); }
-        else $('holdTxt').textContent = s.until ? 'STOP · liko ' + (s.until - now).toFixed(1) + ' s' : 'STOP · balsas eina į taurę';
+        $('singMeter').style.transform = 'scaleX(' + Math.min(1, m) + ')';
+        $('holdTxt').textContent = 'STOP · balsas eina į taurę';
       }
     }
     const goal = s.hz === null ? 0 : scale(s.hz); s.needle += (goal - s.needle) * 0.25;
