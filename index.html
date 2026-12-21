@@ -99,6 +99,8 @@
   textarea { width:100%; height:130px; margin-top:8px; background:var(--panel); color:var(--fg); border:0; border-radius:13px; padding:10px; font:13px monospace; }
   #miniStop { position:fixed; left:14px; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); max-width:492px; margin:0 auto; min-height:58px; font-size:20px; border-radius:18px; display:none; }
 
+  #newVer { position:fixed; z-index:5; left:14px; right:14px; top:calc(8px + env(safe-area-inset-top)); max-width:492px; margin:0 auto; min-height:50px; background:var(--gold); color:var(--ink); display:none; }
+
   dialog { width:min(440px,calc(100vw - 28px)); max-height:86vh; overflow:auto; border:0; border-radius:22px; padding:20px; background:var(--panel); color:var(--fg); }
   dialog::backdrop { background:#0a0206cc; }
   dialog h2 { margin:0 0 10px; }
@@ -179,10 +181,11 @@
     <summary>Kiti nustatymai</summary>
     <label class="opt"><span>10 s apsauga nuo 80 %<small>Nuo 80 % tonas pats nutyla po 10 s. Įsijungia iš naujo kaskart paleidus programėlę.</small></span><input id="protect" type="checkbox" checked></label>
     <label class="opt"><span>Paleidus programėlę pradėti nuo 10 %<small>Išjungus prisimenamas paskutinis intensyvumas.</small></span><input id="start10" type="checkbox"></label>
-    <div class="small" id="ver" style="padding:12px 0"></div>
   </details>
+  <div class="small" id="ver" style="padding:12px 0"></div>
 </section>
 </div>
+<button id="newVer">Yra nauja versija. Atnaujinti</button>
 <button id="miniStop" class="stop">STOP</button>
 
 <dialog id="dlgBt">
@@ -424,7 +427,7 @@ const TT = (() => {
 
 (() => {
   const $ = id => document.getElementById(id);
-  const VERSION = '2026-12-21 E', HOT = 80, HOT_SEC = 10;
+  const VERSION = '2026-12-21 F', HOT = 80, HOT_SEC = 10;
   const store = {
     get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
@@ -967,8 +970,19 @@ const TT = (() => {
     catch (e) { if (e.name !== 'AbortError') b.textContent = url; }
   };
   $('ver').textContent = 'Versija ' + VERSION;
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js')
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
     .then(() => navigator.serviceWorker.ready).then(() => { $('ver').textContent = 'Versija ' + VERSION + ', paruošta veikti be interneto'; }).catch(() => {});
+
+  // A phone app reopened from the background does not reload, so look for a newer version ourselves.
+  async function checkVersion(){
+    try {
+      const t = await (await fetch('./?check=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/VERSION = '([^']+)'/);
+      if (m && m[1] !== VERSION) $('newVer').style.display = 'block';
+    } catch (e) {}
+  }
+  $('newVer').onclick = () => { stop(0.02); $('newVer').textContent = 'Atnaujinama…'; setTimeout(() => location.reload(), 300); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  setTimeout(checkVersion, 1500);
 
   // ---------- start ----------
   const first = !out;
