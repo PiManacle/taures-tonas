@@ -50,9 +50,8 @@
   #stage { flex:1 1 0; min-height:112px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; }
   #rim { position:absolute; inset:0; width:100%; height:100%; }
   #stage > :not(#rim) { position:relative; }
-  #glassName { width:210px; text-align:center; font:inherit; font-size:16px; color:var(--fg); background:var(--bg); border:0; border-bottom:1px solid transparent; padding:2px 6px; border-radius:8px; }
-  #glassName::placeholder { color:var(--dim); }
-  #glassName:focus { outline:0; border-color:var(--gold); }
+  #glassName { flex:none; max-width:250px; text-align:center; text-align-last:center; font:inherit; font-size:16px; font-weight:600; color:var(--fg); -webkit-appearance:none; appearance:none; border:0; min-height:36px; padding:0 30px 0 14px; border-radius:18px;
+    background:var(--key) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23ffcf8a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center; }
   .freq { display:flex; align-items:baseline; justify-content:center; }
   #freqIn { width:4.05em; text-align:right; font:inherit; font-size:clamp(44px,14.5vw,64px); line-height:1.08; font-weight:700; letter-spacing:-.02em; color:var(--fg); background:none; border:0; padding:0; font-variant-numeric:tabular-nums; }
   #freqIn:focus { outline:0; color:var(--gold); }
@@ -105,9 +104,13 @@
   dialog h2 { margin:0 0 10px; }
   dialog ol { margin:0 0 14px; padding-left:22px; }
   dialog li { margin:7px 0; }
+  .fld { display:block; margin:0 0 12px; font-size:15px; color:var(--dim); }
+  .fld input { display:block; width:100%; margin-top:4px; font:inherit; font-size:20px; color:var(--fg); background:var(--bg); border:0; border-radius:12px; min-height:50px; padding:0 14px; font-variant-numeric:tabular-nums; }
+  .err { color:var(--hot); font-size:15px; min-height:22px; }
+  dialog .plain { width:100%; background:none; color:var(--dim); margin-top:6px; }
   dialog .main { width:100%; background:var(--gold); color:var(--ink); min-height:52px; }
   dialog .danger { width:100%; background:none; color:var(--hot); margin-top:6px; }
-  @media (max-height:700px) { :root { --gap:6px; --key-h:40px; } #recBtn,#helpBtn { min-height:46px; } #dial { height:42px; } #vol { height:36px; } .go button { min-height:54px; } #strip,.peak { min-height:42px; } .seg button { min-height:34px; } #stage { min-height:96px; } #freqIn { font-size:46px; } }
+  @media (max-height:700px) { :root { --gap:6px; --key-h:40px; } #recBtn,#helpBtn { min-height:46px; } #dial { height:42px; } #vol { height:36px; } .go button { min-height:54px; } #strip,.peak { min-height:42px; } .seg button { min-height:34px; } #stage { min-height:104px; } #glassName { min-height:30px; } #freqIn { font-size:46px; } }
   @media (prefers-reduced-motion:reduce) { button,#meter { transition:none; } }
 </style>
 </head>
@@ -124,7 +127,7 @@
 
   <div id="stage">
     <canvas id="rim"></canvas>
-    <input id="glassName" type="text" autocomplete="off" placeholder="Taurės pavadinimas" aria-label="Taurės pavadinimas">
+    <select id="glassName" aria-label="Taurė"></select>
     <div class="freq"><input id="freqIn" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Dažnis, Hz"><small>Hz</small></div>
     <div id="status">Tyla</div>
   </div>
@@ -176,8 +179,6 @@
     <summary>Kiti nustatymai</summary>
     <label class="opt"><span>10 s apsauga nuo 80 %<small>Nuo 80 % tonas pats nutyla po 10 s. Įsijungia iš naujo kaskart paleidus programėlę.</small></span><input id="protect" type="checkbox" checked></label>
     <label class="opt"><span>Paleidus programėlę pradėti nuo 10 %<small>Išjungus prisimenamas paskutinis intensyvumas.</small></span><input id="start10" type="checkbox"></label>
-    <label class="opt"><span>Lėtas ieškojimas: kiek Hz žemyn</span><input id="swHz" type="number" inputmode="decimal" min="0.5" max="50" step="0.5" value="5"></label>
-    <label class="opt"><span>Lėtas ieškojimas: per kiek sekundžių</span><input id="swSec" type="number" inputmode="numeric" min="2" max="120" step="1" value="20"></label>
     <div class="small" id="ver" style="padding:12px 0"></div>
   </details>
 </section>
@@ -208,7 +209,7 @@
 <dialog id="dlgHelp">
   <h2>Kaip klausyti taurės</h2>
   <ol>
-    <li>Virš dažnio įrašykite taurės pavadinimą.</li>
+    <li>Virš dažnio pasirinkite taurę.</li>
     <li>Spauskite „Klausyti taurės“ ir bakstelėkite kraštą nagu.</li>
     <li>Palaukite, kol nuslops, ir vėl bakstelėkite. Užtenka 3–4 kartų.</li>
     <li>Spauskite „Baigti“. Dažnis nustatomas ir išsaugomas pats.</li>
@@ -217,6 +218,22 @@
   <label class="opt" id="micRow" style="display:none"><span>Mikrofonas</span><select id="micSel" style="flex:0 1 60%"></select></label>
   <details style="margin:4px 0 14px"><summary style="font-size:16px;padding:12px 0">Naudoti garso failą</summary><input id="fileIn" type="file" accept="audio/*" style="width:100%"></details>
   <button class="main" data-close>Gerai</button>
+</dialog>
+<dialog id="dlgSweep">
+  <h2>Frequency sweep</h2>
+  <label class="fld">Nuo, Hz<input id="swFrom" type="text" inputmode="decimal" autocomplete="off"></label>
+  <label class="fld">Iki, Hz<input id="swTo" type="text" inputmode="decimal" autocomplete="off"></label>
+  <label class="fld">Trukmė, s<input id="swSec" type="text" inputmode="decimal" autocomplete="off"></label>
+  <div class="err" id="swErr"></div>
+  <button class="main" id="swStart">Pradėti</button>
+  <button class="plain" data-close>Atšaukti</button>
+</dialog>
+<dialog id="dlgGlass">
+  <h2>Nauja taurė</h2>
+  <label class="fld">Pavadinimas<input id="newGlass" type="text" autocomplete="off" enterkeyhint="done" maxlength="40"></label>
+  <button class="main" id="addGlass">Pridėti</button>
+  <button class="plain" data-close>Atšaukti</button>
+  <div id="glassList"></div>
 </dialog>
 <dialog id="dlgDanger">
   <h2>Galite sugadinti įrangą</h2>
@@ -407,7 +424,7 @@ const TT = (() => {
 
 (() => {
   const $ = id => document.getElementById(id);
-  const VERSION = '2026-12-21 D', HOT = 80, HOT_SEC = 10;
+  const VERSION = '2026-12-21 E', HOT = 80, HOT_SEC = 10;
   const store = {
     get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
@@ -419,7 +436,7 @@ const TT = (() => {
   let ctx = null;
   let freq = Math.min(20000, Math.max(20, +store.get('freq', 612) || 612));
   let level = 10, osc = null, fadeG = null, volG = null, merger = null;
-  let playT0 = 0, stopAt = 0, sweep = null, sweepBack = null, lastStop = 0, tickTimer = null, wakeLock = null, lastMsg = '';
+  let playT0 = 0, stopAt = 0, sweep = null, swept = null, lastStop = 0, tickTimer = null, wakeLock = null, lastMsg = '';
 
   // iOS: 'playback' ignores the mute switch but forbids the microphone, so recording switches to 'auto'.
   function session(type){ try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
@@ -455,9 +472,7 @@ const TT = (() => {
   function swLabel(){
     const b = $('swBtn');
     b.classList.toggle('on', !!sweep);
-    b.textContent = sweep ? 'Šiaudelis šoka? Sustoti čia'
-      : sweepBack !== null ? 'Ieškoti iš naujo nuo ' + fmt(sweepBack) + ' Hz'
-      : 'Lėtai ieškoti žemyn (' + (+$('swHz').value || 5) + ' Hz per ' + (+$('swSec').value || 20) + ' s)';
+    b.textContent = sweep ? 'Šiaudelis šoka? Sustoti čia' : 'Frequency sweep';
   }
   function freezeSweep(){
     if (!sweep) return;
@@ -466,25 +481,29 @@ const TT = (() => {
     swLabel();
   }
   function setFreq(f){
-    freezeSweep(); sweepBack = null; swLabel();
+    freezeSweep(); swept = null;
     freq = Math.min(20000, Math.max(20, Math.round(f * 1000) / 1000));
     if (osc) { const now = ctx.currentTime; osc.frequency.cancelScheduledValues(now); osc.frequency.setTargetAtTime(freq, now, 0.01); }
     store.set('freq', freq);
     showFreq();
   }
-  const PX = 46;   // dial pixels per Hz
-  let dialF = null;
+  // Speed-sensitive dial: a slow drag moves hundredths of a hertz, a hard swipe hundreds of hertz.
+  // The ruler zooms with the speed, so its marks stay under the finger.
+  const DIAL_LO = 200, DIAL_HI = 2000;
+  const hzPerPx = v => Math.min(4, 0.01 * (1 + Math.pow(v / 0.08, 1.6)));   // v in px per ms
+  let zoom = 90, zoomTo = 90, dialKey = '';
   function drawDial(force){
-    const f = curFreq(); if (f === dialF && !force) return; dialF = f;
+    const f = curFreq(), key = f + '|' + zoom.toFixed(2); if (key === dialKey && !force) return; dialKey = key;
     const [g, w, h] = fit($('dial')); if (!w) return;
     g.textAlign = 'center'; g.font = '600 13px system-ui';
-    const a = Math.ceil((f - w / 2 / PX) * 10), b = Math.floor((f + w / 2 / PX) * 10);
-    for (let k = a; k <= b; k++) {
-      const x = w / 2 + (k / 10 - f) * PX, one = k % 10 === 0, half = k % 5 === 0;
+    let q = 10; while (10 / q * zoom < 60) q /= 10;          // q = marks per Hz; every 10th mark is labelled
+    for (let k = Math.ceil((f - w / 2 / zoom) * q); k <= (f + w / 2 / zoom) * q; k++) {
+      if (k <= 0) continue;
+      const x = w / 2 + (k / q - f) * zoom, one = k % 10 === 0, half = k % 5 === 0;
       g.globalAlpha = Math.max(0.12, 1 - Math.abs(x - w / 2) / (w / 2));
       g.fillStyle = one ? C.fg : C.dim;
       g.fillRect(x - (one ? 1 : .5), 0, one ? 2 : 1, h * (one ? .42 : half ? .3 : .18));
-      if (one) g.fillText(k / 10, x, h - 9);
+      if (one) g.fillText(Math.round(k / q), x, h - 9);
     }
     g.globalAlpha = 1; g.fillStyle = C.gold; g.fillRect(w / 2 - 1.5, 0, 3, h * .58);
     $('dial').setAttribute('aria-valuenow', fmt(f));
@@ -493,32 +512,79 @@ const TT = (() => {
     if (document.activeElement !== $('freqIn')) $('freqIn').value = fmt(curFreq());
     drawDial();
   }
-  dragX($('dial'), curFreq, (f0, dx) => setFreq(f0 - dx / PX));
+  let halt = () => {};
+  {
+    const el = $('dial'); let on = false, live = false, fling = false, x0 = 0, x = 0, tm = 0, v = 0, f = 0, raf = 0, last = 0;
+    const move = dx => {   // finger to the right pulls lower frequencies in, like a real tuning dial
+      const sp = Math.abs(v); f -= dx * hzPerPx(sp);
+      f = Math.min(Math.max(DIAL_HI, freq), Math.max(Math.min(DIAL_LO, freq), f));
+      zoomTo = Math.min(90, 1 / hzPerPx(sp));
+      setFreq(Math.round(f * 100) / 100);
+    };
+    const frame = t => {
+      const dt = Math.min(40, t - last || 16); last = t;
+      if (fling) {
+        const dx = v * dt; v *= Math.exp(-dt / 260);
+        const f1 = f; move(dx);
+        if (Math.abs(v) < 0.06 || f === f1) fling = false;
+      } else if (live && t - tm > 60) { v *= 0.7; zoomTo = Math.min(90, 1 / hzPerPx(Math.abs(v))); }   // finger resting
+      if (!on && !fling) zoomTo = 90;
+      zoom *= Math.pow(zoomTo / zoom, 1 - Math.exp(-dt / 90));
+      if (Math.abs(zoom / zoomTo - 1) < .01) zoom = zoomTo;
+      drawDial();
+      raf = on || fling || zoom !== zoomTo ? requestAnimationFrame(frame) : 0;
+    };
+    const run = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+    halt = () => { fling = false; };
+    el.addEventListener('pointerdown', e => { fling = false; on = true; live = false; x0 = x = e.clientX; tm = e.timeStamp; v = 0; run(); });
+    el.addEventListener('pointermove', e => {
+      if (!on) return;
+      if (!live) { if (Math.abs(e.clientX - x0) < 6) return; live = true; f = curFreq(); x = e.clientX; tm = e.timeStamp; try { el.setPointerCapture(e.pointerId); } catch (err) {} return; }
+      const dt = e.timeStamp - tm, dx = e.clientX - x; if (dt <= 0 || !dx) return;
+      v += (dx / dt - v) * Math.min(1, dt / 30); x = e.clientX; tm = e.timeStamp;
+      move(dx);
+    });
+    // A hard swipe keeps rolling after release, but never while a tone is playing.
+    el.addEventListener('pointerup', e => { if (live && !osc && e.timeStamp - tm < 60 && Math.abs(v) > 0.6) fling = true; on = live = false; });
+    for (const t of ['pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { on = live = false; });
+  }
   $('dial').onkeydown = e => { const d = { ArrowRight: .1, ArrowUp: .1, ArrowLeft: -.1, ArrowDown: -.1 }[e.key]; if (d) { e.preventDefault(); setFreq(curFreq() + d); } };
   for (const s of [-10, -1, -0.5, -0.1, -0.01, 10, 1, 0.5, 0.1, 0.01]) {
     const b = document.createElement('button');
     b.textContent = (s > 0 ? '+' : '−') + Math.abs(s);
-    b.onclick = () => setFreq(curFreq() + s);
+    b.onclick = () => { halt(); setFreq(curFreq() + s); };
     $('steps').appendChild(b);
   }
-  $('freqIn').onfocus = e => { freezeSweep(); setTimeout(() => e.target.select(), 0); };
+  $('freqIn').onfocus = e => { halt(); freezeSweep(); setTimeout(() => e.target.select(), 0); };
   $('freqIn').onblur = e => { const v = parseFloat(e.target.value.replace(',', '.')); if (v >= 20 && v <= 20000 && fmt(v) !== fmt(freq)) setFreq(v); else showFreq(); };
-  $('freqIn').onkeydown = $('glassName').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+  $('freqIn').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 
   // ---------- slow search ----------
   $('swBtn').onclick = () => {
     if (sweep) { freezeSweep(); store.set('freq', freq); addHist('grojant', freq, null); lastMsg = ''; flash('Įsiminta: ' + fmt(freq) + ' Hz'); showFreq(); return; }
     if (recording) return;
-    const base = sweepBack !== null ? sweepBack : freq;
-    const hz = Math.min(50, Math.max(0.5, +$('swHz').value || 5)), T = Math.min(120, Math.max(2, +$('swSec').value || 20));
-    freq = base; sweepBack = null;
+    // After a finished sweep offer the same range again; otherwise start from the current frequency.
+    const span = +store.get('swSpan', -5) || -5;
+    $('swFrom').value = fmt(swept ? swept.f0 : freq);
+    $('swTo').value = fmt(swept ? swept.f1 : Math.max(20, freq + span));
+    $('swSec').value = store.get('swSec', '20');
+    $('swErr').textContent = '';
+    $('dlgSweep').showModal();
+  };
+  const num = id => parseFloat($(id).value.replace(',', '.'));
+  $('swStart').onclick = () => {
+    const a = num('swFrom'), b = num('swTo'), T = num('swSec'), ok = f => f >= 20 && f <= 20000;
+    const err = !ok(a) || !ok(b) ? 'Dažnis turi būti nuo 20 iki 20000 Hz.' : a === b ? '„Nuo“ ir „iki“ turi skirtis.' : !(T >= 1 && T <= 600) ? 'Trukmė turi būti nuo 1 iki 600 s.' : '';
+    $('swErr').textContent = err; if (err) return;
+    store.set('swSpan', b - a); store.set('swSec', T);
+    $('dlgSweep').close();
+    halt(); freezeSweep(); swept = null; freq = a;
     if (!osc) play();
     const now = ctx.currentTime;
-    sweep = { f0: base, f1: Math.max(20, base - hz), t0: now, T };
-    osc.frequency.cancelScheduledValues(now); osc.frequency.setValueAtTime(base, now); osc.frequency.linearRampToValueAtTime(sweep.f1, now + T);
-    swLabel();
+    sweep = { f0: a, f1: b, t0: now, T };
+    osc.frequency.cancelScheduledValues(now); osc.frequency.setValueAtTime(a, now); osc.frequency.linearRampToValueAtTime(b, now + T);
+    swLabel(); showFreq();
   };
-  for (const id of ['swHz', 'swSec']) { $(id).value = store.get(id, $(id).value); $(id).onchange = () => { store.set(id, $(id).value); swLabel(); }; }
 
   // ---------- intensity ----------
   const gainOf = p => Math.pow(p / 100, 2);
@@ -589,6 +655,7 @@ const TT = (() => {
   }
   function play(){
     if (recording || osc) return;
+    halt();
     const c = getCtx(), now = c.currentTime;
     osc = c.createOscillator(); osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, now);
@@ -627,12 +694,12 @@ const TT = (() => {
     const st = $('status'); let s = 'Tyla', hot = false;
     if (osc) {
       const now = ctx.currentTime;
-      if (sweep && now >= sweep.t0 + sweep.T) { const b = sweep.f0; freq = sweep.f1; sweep = null; sweepBack = b; swLabel(); }
+      if (sweep && now >= sweep.t0 + sweep.T) { swept = sweep; freq = sweep.f1; sweep = null; swLabel(); }
       if (stopAt && now >= stopAt) { stop(0.1); lastMsg = 'Apsauga: 10 s nuo 80 % baigėsi'; return tick(); }
       hot = level >= HOT;
       s = stopAt ? 'Liko ' + Math.max(0, stopAt - now).toFixed(1) + ' s'
         : hot ? 'Be apsaugos · ' + (now - playT0).toFixed(1) + ' s'
-        : lastMsg || (sweep ? 'Ieškoma · ' : 'Groja · ') + (now - playT0).toFixed(1) + ' s';
+        : lastMsg || (sweep ? 'Sweep · ' : 'Groja · ') + (now - playT0).toFixed(1) + ' s';
       showFreq();
     } else if (lastMsg) s = lastMsg;
     else if (lastStop) s = 'Tyla · ' + ((performance.now() - lastStop) / 1000).toFixed(0) + ' s';
@@ -668,6 +735,23 @@ const TT = (() => {
   function mini(){ $('miniStop').style.display = osc && pages.scrollTop > pages.clientHeight / 2 ? 'block' : 'none'; }
   pages.addEventListener('scroll', mini, { passive: true });
 
+  // ---------- glasses ----------
+  const BOUGHT = ['Rona Edition 590', 'Rona Burgundy 680', 'Fino 451', 'Experience 450'], ADD = '+add';
+  let glasses = [], curGlass = '';
+  try { glasses = JSON.parse(store.get('glasses', '[]')) || []; } catch (e) {}
+  glasses = [...BOUGHT, ...glasses.filter(g => !BOUGHT.includes(g))];
+  const glass = () => curGlass, saveGlasses = () => store.set('glasses', JSON.stringify(glasses));
+  function fillGlasses(sel){
+    const el = $('glassName'); el.textContent = '';
+    for (const [v, t] of [['', 'Pasirinkite taurę'], ...glasses.map(g => [g, g]), [ADD, '+ Pridėti naują…']]) { const o = document.createElement('option'); o.value = v; o.textContent = t; el.appendChild(o); }
+    el.value = sel;
+  }
+  function setGlass(g){
+    const same = glasses.find(x => x.toLowerCase() === g.toLowerCase());
+    if (g && !same) { glasses.push(g); saveGlasses(); }
+    curGlass = same || g; store.set('glass', curGlass); fillGlasses(curGlass);
+  }
+
   // ---------- history ----------
   let hist = [], showAll = false;
   try { hist = JSON.parse(store.get('v1', '[]')) || []; } catch (e) {}
@@ -675,7 +759,7 @@ const TT = (() => {
   const spreadOf = a => Math.max(...a) - Math.min(...a);
   const hasT = h => typeof h.t60 === 'number' && !isNaN(h.t60);
   function addHist(kind, f, t60, extra){
-    const h = Object.assign({ g: $('glassName').value.trim(), kind, f, t60, t: Date.now() }, extra || {});
+    const h = Object.assign({ g: glass(), kind, f, t60, t: Date.now() }, extra || {});
     hist.unshift(h); saveHist(); drawHist();
     return h;
   }
@@ -693,7 +777,7 @@ const TT = (() => {
     li.append(a, b); if (click) li.onclick = click; ul.appendChild(li);
   }
   function empty(ul, t){ const li = document.createElement('li'); li.className = 'small'; li.textContent = t; ul.appendChild(li); }
-  function pick(f, g){ setFreq(f); $('glassName').value = g || ''; goTo('p1'); }
+  function pick(f, g){ halt(); setFreq(f); setGlass(g || ''); goTo('p1'); }
   function when(t){
     const d = new Date(t), hm = d.toLocaleTimeString('lt-LT', { hour: '2-digit', minute: '2-digit' });
     return d.toDateString() === new Date().toDateString() ? hm : d.toLocaleDateString('lt-LT', { month: '2-digit', day: '2-digit' }) + ' ' + hm;
@@ -838,7 +922,23 @@ const TT = (() => {
     for (const p of lastRes.peaks) { g.fillStyle = p === selPeak ? C.hot : C.fg; g.beginPath(); g.arc(X(p.f), Math.min(H - 46, Y(p.db)), 9, 0, 7); g.fill(); }
   }
   // Naming the glass right after an unnamed measurement names that measurement; otherwise it applies to the next one.
-  $('glassName').onchange = () => { const v = $('glassName').value.trim(); if (v && lastEntry && !lastEntry.g && hist.includes(lastEntry)) { lastEntry.g = v; saveHist(); drawHist(); } };
+  $('glassName').onchange = () => {
+    if ($('glassName').value === ADD) { fillGlasses(curGlass); openGlass(); return; }
+    setGlass($('glassName').value); nameLast();
+  };
+  function nameLast(){ if (curGlass && lastEntry && !lastEntry.g && hist.includes(lastEntry)) { lastEntry.g = curGlass; saveHist(); drawHist(); } }
+  function openGlass(){ $('newGlass').value = ''; drawGlassList(); $('dlgGlass').showModal(); }
+  function drawGlassList(){
+    const box = $('glassList'), ul = document.createElement('ul'); box.textContent = ''; ul.className = 'list'; ul.style.marginTop = '12px';
+    for (const g of glasses.filter(g => !BOUGHT.includes(g))) {
+      const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('button');
+      a.textContent = g; b.textContent = 'Šalinti'; li.style.alignItems = 'center'; li.append(a, b); ul.appendChild(li);
+      b.onclick = () => { glasses = glasses.filter(x => x !== g); saveGlasses(); if (curGlass === g) setGlass(''); else fillGlasses(curGlass); drawGlassList(); };
+    }
+    if (ul.children.length) box.appendChild(ul);
+  }
+  $('addGlass').onclick = () => { const v = $('newGlass').value.trim(); if (!v) { $('newGlass').focus(); return; } setGlass(v); nameLast(); $('dlgGlass').close(); };
+  $('newGlass').onkeydown = e => { if (e.key === 'Enter') $('addGlass').onclick(); };
   $('dropBtn').onclick = () => { const i = hist.indexOf(lastEntry); if (i >= 0) { hist.splice(i, 1); lastEntry = null; saveHist(); drawHist(); } $('dropBtn').disabled = true; $('dropBtn').textContent = 'Pašalinta'; };
   $('wavBtn').onclick = () => {
     if (!lastRec) return;
@@ -848,7 +948,7 @@ const TT = (() => {
     b.setUint32(24, fs, true); b.setUint32(28, fs * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, 'data'); b.setUint32(40, N * 2, true);
     for (let i = 0; i < N; i++) b.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.round(x[i] * 32767))), true);
     const a = document.createElement('a'), u = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
-    a.href = u; a.download = 'taure-' + ($('glassName').value.trim().replace(/[^\w-]+/g, '_') || 'irasas') + '-' + Date.now() + '.wav';
+    a.href = u; a.download = 'taure-' + (glass().replace(/[^\w-]+/g, '_') || 'irasas') + '-' + Date.now() + '.wav';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
   };
 
@@ -874,6 +974,8 @@ const TT = (() => {
   const first = !out;
   setOut(out || 'bt');
   setLevel($('start10').checked ? 10 : +store.get('level', 10));
+  for (const h of hist) if (h.g && !store.get('glasses', '') && !glasses.includes(h.g)) glasses.push(h.g);
+  saveGlasses(); setGlass(store.get('glass', ''));
   swLabel(); drawHist(); showFreq(); rim(); tick();
   new ResizeObserver(() => { drawDial(true); if (!osc) rim(); }).observe($('stage'));
   if (first) $('dlgBt').showModal();
