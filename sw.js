@@ -1,5 +1,5 @@
 // Network first (so updates arrive), cached copy when offline or the network is slow.
-const PREFIX = 'taures-tonas-', CACHE = PREFIX + '1';
+const PREFIX = 'taures-tonas-', CACHE = PREFIX + '2';
 const FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

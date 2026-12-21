@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111">
+<meta name="theme-color" content="#17080f">
 <title>Taurės tonas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -12,160 +12,219 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Taurės tonas">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="claude:search" content="A phone tool for finding a wine glass's ringing frequency and driving it with a sine tone. Record or upload a few taps on the glass rim, see the spectrum and the strongest peaks with ring-down time, then play a tone with fine frequency steps, a slow downward sweep, volume control, timed bursts and a big stop button. Resonance finder, tone generator, glass-breaking test.">
 <style>
-  :root { --bg:#111; --card:#1c1c1e; --line:#333; --fg:#f2f2f2; --dim:#9a9a9a; --acc:#4fc3f7; --ok:#66bb6a; --warn:#ffb74d; --bad:#ef5350; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.35 -apple-system,system-ui,Segoe UI,Roboto,sans-serif; }
-  body { padding:calc(10px + env(safe-area-inset-top)) 10px calc(200px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto; }
-  h1 { font-size:20px; margin:4px 0 6px; }
-  h2 { font-size:15px; margin:0 0 8px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
-  .remind { font-size:13px; color:var(--warn); background:#2a2213; border:1px solid #4a3a1a; border-radius:10px; padding:7px 9px; margin-bottom:10px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; }
-  button { font:inherit; color:var(--fg); background:#2c2c2e; border:1px solid #444; border-radius:12px; min-height:48px; padding:0 10px; touch-action:manipulation; }
-  button:active { background:#3a3a3c; }
+  :root { --bg:#17080f; --panel:#26101a; --key:#38192a; --edge:#5a2c42; --fg:#fff3ee; --dim:#c9a3ac; --gold:#ffcf8a; --ink:#2a1206; --hot:#ff4b3e; --gap:9px; --key-h:44px; }
+  * { box-sizing:border-box; min-width:0; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg); font:16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,Roboto,sans-serif; }
+  body { -webkit-user-select:none; user-select:none; }
+  input,textarea { -webkit-user-select:text; user-select:text; }
+  #pages { height:100vh; height:100dvh; overflow-y:auto; scroll-snap-type:y mandatory; overscroll-behavior:none; scrollbar-width:none; }
+  #pages::-webkit-scrollbar { display:none; }
+  .page { max-width:520px; margin:0 auto; scroll-snap-align:start; scroll-snap-stop:always; padding:calc(8px + env(safe-area-inset-top)) 14px calc(6px + env(safe-area-inset-bottom)); }
+  #p1 { height:100vh; height:100dvh; display:flex; flex-direction:column; gap:var(--gap); }
+  #p2 { min-height:100vh; min-height:100dvh; padding-bottom:calc(90px + env(safe-area-inset-bottom)); }
+  button { font:inherit; font-weight:600; color:var(--fg); background:var(--key); border:0; border-radius:13px; min-height:var(--key-h); padding:0 12px; touch-action:manipulation; transition:transform .08s,background .15s; }
+  button:active { transform:scale(.96); background:var(--edge); }
   button:disabled { opacity:.4; }
-  .big { width:100%; min-height:60px; font-size:19px; font-weight:700; }
-  .rec { background:#0d3b52; border-color:#1d6b8f; }
-  .rec.on { background:var(--bad); border-color:var(--bad); }
+  :focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
   .row { display:flex; gap:8px; align-items:center; }
-  .row > * { flex:1; }
-  .meter { height:12px; background:#000; border-radius:6px; overflow:hidden; margin:8px 0 4px; }
-  .meter > div { height:100%; width:0; background:linear-gradient(90deg,var(--ok),var(--warn) 75%,var(--bad)); }
-  .small { font-size:13px; color:var(--dim); }
-  canvas { width:100%; height:150px; display:block; background:#000; border-radius:8px; margin-top:8px; }
-  .peaks { display:flex; gap:6px; margin-top:8px; }
-  .peak { flex:1; text-align:center; padding:6px 2px; border-radius:10px; border:1px solid #444; background:#252527; min-height:56px; }
-  .peak b { display:block; font-size:17px; }
-  .peak.sel { border-color:var(--acc); background:#10313f; }
-  .freq { font-size:44px; font-weight:800; text-align:center; font-variant-numeric:tabular-nums; letter-spacing:-.5px; margin:2px 0 6px; }
-  .freq small { font-size:20px; color:var(--dim); font-weight:600; }
-  .steps { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
-  .steps button { padding:0; font-size:15px; font-variant-numeric:tabular-nums; }
-  input[type=range] { width:100%; height:36px; accent-color:var(--acc); }
-  input[type=number], input[type=text], select { font:inherit; color:var(--fg); background:#000; border:1px solid #444; border-radius:10px; min-height:44px; padding:0 10px; width:100%; }
-  label.chk { display:flex; align-items:center; gap:8px; min-height:40px; }
-  label.chk input { width:22px; height:22px; }
-  .hist { list-style:none; margin:6px 0 0; padding:0; max-height:180px; overflow:auto; }
-  .hist li { display:flex; justify-content:space-between; gap:8px; padding:8px 4px; border-bottom:1px solid #2a2a2a; font-variant-numeric:tabular-nums; }
-  .hist li span:first-child { color:var(--dim); font-size:13px; }
-  #bar { position:fixed; left:0; right:0; bottom:0; background:#0b0b0bf2; border-top:1px solid #333; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
-  #bar .in { max-width:560px; margin:0 auto; }
-  .play { background:#1b5e20; border-color:#2e7d32; }
-  .play.on { background:#2e7d32; }
-  .stop { background:#b71c1c; border-color:#e53935; font-size:22px; }
-  .status { text-align:center; font-size:14px; min-height:20px; font-variant-numeric:tabular-nums; }
-  .status.hot { color:var(--bad); font-weight:700; }
-  .vol { font-variant-numeric:tabular-nums; min-width:92px; text-align:center; flex:0 0 auto; }
-  .seg button.sel { background:#10313f; border-color:var(--acc); font-weight:700; }
-  .msg { color:var(--warn); font-size:14px; margin-top:6px; }
+  .grow { flex:1; }
+  .small { font-size:14px; color:var(--dim); }
+
+  .seg { display:flex; background:var(--panel); border-radius:14px; padding:3px; }
+  .seg button { flex:1; background:none; color:var(--dim); min-height:38px; border-radius:11px; }
+  .seg button.sel { background:var(--key); color:var(--fg); }
+
+  #recBtn { flex:1; position:relative; overflow:hidden; min-height:54px; font-size:19px; border-radius:16px; }
+  #recBtn span { position:relative; }
+  #meter { position:absolute; inset:0; background:#8d2f52; transform:scaleX(0); transform-origin:left; transition:transform .09s linear; }
+  #recBtn.on { box-shadow:inset 0 0 0 2px var(--gold); }
+  #helpBtn { width:54px; min-height:54px; border-radius:16px; font-size:21px; color:var(--dim); }
+  #strip { min-height:46px; display:flex; align-items:center; justify-content:center; text-align:center; }
+  #peaks { display:flex; gap:8px; width:100%; }
+  .peak { flex:1; min-height:46px; padding:2px; background:var(--panel); font-size:17px; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .peak small { display:block; font-size:13px; font-weight:400; color:var(--dim); }
+  .peak.sel { background:var(--gold); color:var(--ink); }
+  .peak.sel small { color:#6b4320; }
+
+  #stage { flex:1 1 0; min-height:112px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  #rim { position:absolute; inset:0; width:100%; height:100%; }
+  #stage > :not(#rim) { position:relative; }
+  #glassName { width:210px; text-align:center; font:inherit; font-size:16px; color:var(--fg); background:var(--bg); border:0; border-bottom:1px solid transparent; padding:2px 6px; border-radius:8px; }
+  #glassName::placeholder { color:var(--dim); }
+  #glassName:focus { outline:0; border-color:var(--gold); }
+  .freq { display:flex; align-items:baseline; justify-content:center; }
+  #freqIn { width:4.05em; text-align:right; font:inherit; font-size:clamp(44px,14.5vw,64px); line-height:1.08; font-weight:700; letter-spacing:-.02em; color:var(--fg); background:none; border:0; padding:0; font-variant-numeric:tabular-nums; }
+  #freqIn:focus { outline:0; color:var(--gold); }
+  .freq small { font-size:20px; color:var(--dim); margin-left:8px; }
+  #status { background:var(--bg); padding:0 10px; border-radius:8px; font-size:15px; color:var(--dim); font-variant-numeric:tabular-nums; min-height:21px; text-align:center; }
+  #status.hot { color:var(--hot); font-weight:700; font-size:18px; }
+
+  #dial { width:100%; height:50px; display:block; touch-action:pan-y; cursor:ew-resize; border-radius:13px; background:var(--panel); }
+  #steps { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  #steps button { padding:0; font-size:16px; font-variant-numeric:tabular-nums; min-height:calc(var(--key-h) - 2px); }
+  #swBtn { width:100%; }
+  #swBtn.on { background:var(--gold); color:var(--ink); }
+
+  .vol { display:grid; grid-template-columns:1fr 1fr 1.7fr 1fr 1fr; gap:6px; align-items:center; }
+  .vol button { padding:0; }
+  .vol div { text-align:center; line-height:1.05; }
+  #volTxt { font-size:27px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .vol .small { font-size:13px; }
+  #vol { position:relative; height:42px; touch-action:pan-y; cursor:ew-resize; border-radius:13px; overflow:hidden; background:linear-gradient(90deg,var(--panel) 70%,#4a1418 70%); }
+  #volFill { position:absolute; inset:0 auto 0 0; background:var(--gold); border-radius:13px 6px 6px 13px; }
+  #vol.hot #volFill { background:var(--hot); }
+  #vol i { position:absolute; left:70%; top:0; bottom:0; width:2px; background:var(--hot); }
+  .go { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+  .go button { min-height:62px; font-size:21px; font-weight:700; border-radius:18px; }
+  #playBtn { background:var(--gold); color:var(--ink); }
+  #playBtn.on { background:var(--key); color:var(--dim); }
+  .stop { background:var(--hot); color:#fff; }
+  .nav { background:none; color:var(--dim); min-height:30px; font-size:14px; font-weight:500; align-self:center; }
+
+  h2 { font-size:21px; margin:24px 0 6px; line-height:1.2; }
+  h3 { font-size:16px; margin:16px 0 4px; }
+  .list { list-style:none; margin:0; padding:0; }
+  .list li { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:11px 0; border-bottom:1px solid #3a1a29; font-variant-numeric:tabular-nums; }
+  .list li > :last-child { text-align:right; }
+  .list b { font-size:17px; }
+  .list small { display:block; font-size:13px; color:var(--dim); }
+  #spec { width:100%; height:140px; display:block; background:var(--panel); border-radius:13px; margin:8px 0; }
+  details { margin-top:26px; border-top:1px solid #3a1a29; }
+  summary { padding:16px 0; font-size:18px; font-weight:600; cursor:pointer; }
+  .opt { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:10px 0; }
+  .opt small { display:block; font-size:14px; color:var(--dim); }
+  .opt input[type=checkbox] { flex:none; width:28px; height:28px; accent-color:var(--gold); }
+  .opt input[type=number], select { flex:none; font:inherit; color:var(--fg); background:var(--key); border:0; border-radius:11px; min-height:44px; padding:0 10px; }
+  .opt input[type=number] { width:84px; text-align:center; }
+  textarea { width:100%; height:130px; margin-top:8px; background:var(--panel); color:var(--fg); border:0; border-radius:13px; padding:10px; font:13px monospace; }
+  #miniStop { position:fixed; left:14px; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); max-width:492px; margin:0 auto; min-height:58px; font-size:20px; border-radius:18px; display:none; }
+
+  dialog { width:min(440px,calc(100vw - 28px)); max-height:86vh; overflow:auto; border:0; border-radius:22px; padding:20px; background:var(--panel); color:var(--fg); }
+  dialog::backdrop { background:#0a0206cc; }
+  dialog h2 { margin:0 0 10px; }
+  dialog ol { margin:0 0 14px; padding-left:22px; }
+  dialog li { margin:7px 0; }
+  dialog .main { width:100%; background:var(--gold); color:var(--ink); min-height:52px; }
+  dialog .danger { width:100%; background:none; color:var(--hot); margin-top:6px; }
+  @media (max-height:700px) { :root { --gap:6px; --key-h:40px; } #recBtn,#helpBtn { min-height:46px; } #dial { height:42px; } #vol { height:36px; } .go button { min-height:54px; } #strip,.peak { min-height:42px; } .seg button { min-height:34px; } #stage { min-height:96px; } #freqIn { font-size:46px; } }
+  @media (prefers-reduced-motion:reduce) { button,#meter { transition:none; } }
 </style>
 </head>
 <body>
-<h1>Taurės tonas</h1>
-<div class="row seg" style="margin-bottom:8px">
-  <button id="outBt">Bluetooth</button>
-  <button id="outWire">Laidas</button>
-</div>
-<div class="remind" id="remind"></div>
+<div id="pages">
+<section class="page" id="p1">
+  <div class="seg"><button id="outBt">Bluetooth</button><button id="outWire">Laidas</button></div>
 
-<div class="card">
-  <h2>1. Klausyti</h2>
-  <div class="row"><button id="recBtn" class="big rec">🎙 Klausyti</button><select id="recLen" style="flex:0 0 86px;min-height:60px"><option value="10">10 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></div>
-  <div class="meter"><div id="meter"></div></div>
-  <div id="recInfo" class="small">Spauskite ir bakstelėkite taurės kraštą nagu. Palaukite, kol nuslops, tada vėl. Užtenka 3–4 kartų; spauskite mygtuką dar kartą, kad baigtumėte anksčiau.</div>
-  <div class="row" style="margin-top:6px">
-    <select id="micSel" style="display:none"></select>
+  <div class="row">
+    <button id="recBtn"><div id="meter"></div><span id="recTxt">Klausyti taurės</span></button>
+    <button id="helpBtn" aria-label="Kaip klausyti">?</button>
   </div>
-  <div class="row" style="margin-top:6px">
-    <label class="small" style="flex:1">Arba įkelkite įrašą (balso įrašą):
-      <input id="fileIn" type="file" accept="audio/*" style="width:100%;margin-top:4px;color:var(--dim)">
-    </label>
-  </div>
-</div>
+  <div id="strip"><div id="info" class="small">Bakstelėkite taurę 3–4 kartus, vis palaukite, kol nuslops</div><div id="peaks" style="display:none"></div></div>
 
-<div class="card" id="resCard" style="display:none">
-  <h2>2. Rezultatas</h2>
-  <div id="resInfo" class="small"></div>
-  <div id="tapInfo" class="small" style="margin-top:4px;color:var(--fg)"></div>
-  <canvas id="spec" width="1000" height="300"></canvas>
-  <div class="peaks" id="peaks"></div>
-  <div class="row" style="margin-top:8px">
-    <input id="glassName" type="text" list="glasses" placeholder="Taurė (įrašykite prieš matuojant)">
-    <button id="saveBtn" style="flex:0 0 auto">Neįskaityti</button>
+  <div id="stage">
+    <canvas id="rim"></canvas>
+    <input id="glassName" type="text" autocomplete="off" placeholder="Taurės pavadinimas" aria-label="Taurės pavadinimas">
+    <div class="freq"><input id="freqIn" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Dažnis, Hz"><small>Hz</small></div>
+    <div id="status">Tyla</div>
   </div>
-  <datalist id="glasses"><option>Experience 450</option><option>Fino 451</option><option>Rona Edition 590</option><option>Rona Burgundy 680</option></datalist>
-</div>
 
-<div class="card">
-  <h2>3. Tonas</h2>
-  <div class="freq"><span id="freqTxt">612.00</span> <small>Hz</small></div>
-  <div class="steps" id="steps"></div>
-  <input id="fine" type="range" min="607" max="617" step="0.01" value="612">
-  <div class="row small"><span id="fineLo">−5</span><button id="center" style="flex:0 0 auto;min-height:36px">Centruoti</button><span id="fineHi" style="text-align:right">+5</span></div>
-  <div class="row" style="margin-top:8px">
-    <input id="freqIn" type="number" step="0.01" min="20" max="20000" inputmode="decimal">
-    <button id="setF" style="flex:0 0 auto">Nustatyti</button>
-  </div>
-  <div style="margin-top:12px">
-    <h2>Slinkimas žemyn</h2>
-    <div class="row small">
-      <span>nuo −</span><input id="swA" type="number" value="0" step="0.5">
-      <span>iki −</span><input id="swB" type="number" value="5" step="0.5">
-      <span>per</span><input id="swT" type="number" value="20" step="1"><span>s</span>
-    </div>
-    <div class="row" style="margin-top:6px">
-      <button id="swGo">▼ Slinkti</button>
-      <button id="swHere">✋ Čia!</button>
-    </div>
-  </div>
-  <div style="margin-top:12px">
-    <h2>Saugumas</h2>
-    <label class="chk"><input id="burstOn" type="checkbox" checked> Pliūpsnis: groti <input id="burstS" type="number" value="5" min="1" max="10" step="1" style="width:70px;flex:0 0 auto"> s, po to užgesti</label>
-    <div class="small">Kai garsumas ≤ <b>20 %</b>, pliūpsnio riba netaikoma (tylus ieškojimas su šiaudeliu).</div>
-    <label class="chk"><input id="quietStart" type="checkbox" checked> Kiekvieną kartą pradėti nuo 10 %</label>
-  </div>
-</div>
+  <canvas id="dial" role="slider" tabindex="0" aria-label="Tikslus dažnis"></canvas>
+  <div id="steps"></div>
+  <button id="swBtn"></button>
 
-<div class="card">
-  <h2>Palyginimas</h2>
-  <div class="small">Kiekvienas matavimas išsaugomas automatiškai. Čia – kiek skiriasi matavimai tai pačiai taurei.</div>
-  <ul class="hist" id="stats"></ul>
-  <h2 style="margin-top:12px">Istorija</h2>
-  <ul class="hist" id="hist"></ul>
-  <div class="row" style="margin-top:6px">
-    <button id="copyHist" style="min-height:40px;font-size:13px">Kopijuoti viską</button>
-    <button id="wavBtn" style="min-height:40px;font-size:13px" disabled>Atsisiųsti paskutinį įrašą</button>
+  <div class="vol">
+    <button id="vM10">−10</button><button id="vM5">−5</button>
+    <div><span id="volTxt">10 %</span><div class="small">intensyvumas</div></div>
+    <button id="vP5">+5</button><button id="vP10">+10</button>
   </div>
-  <textarea id="copyBox" readonly style="display:none;width:100%;height:140px;margin-top:6px;background:#000;color:var(--fg);border:1px solid #444;border-radius:10px;font:12px monospace"></textarea>
-  <button id="clearHist" style="margin-top:6px;min-height:36px;font-size:13px">Išvalyti</button>
-</div>
+  <div id="vol" role="slider" tabindex="0" aria-label="Intensyvumas" aria-valuemin="0" aria-valuemax="100"><div id="volFill"></div><i></i></div>
+  <div class="go"><button id="playBtn">Groti</button><button id="stopBtn" class="stop">STOP</button></div>
+  <button class="nav" id="downBtn">Istorija ir nustatymai ↓</button>
+</section>
 
-<div class="card" id="installCard">
+<section class="page" id="p2">
+  <div style="text-align:center"><button class="nav" id="upBtn">↑ Atgal į toną</button></div>
+  <h2 style="margin-top:8px">Taurės</h2>
+  <div class="small">Vidurkis ir didžiausias skirtumas tarp matavimų. Paspauskite, kad nustatytumėte dažnį.</div>
+  <ul class="list" id="stats"></ul>
+
+  <div id="lastBox" style="display:none">
+    <h2>Paskutinis matavimas</h2>
+    <div id="tapInfo" class="small"></div>
+    <canvas id="spec" width="1000" height="280"></canvas>
+    <div class="row"><button id="dropBtn" class="grow">Neįskaityti</button><button id="wavBtn" class="grow">Atsisiųsti įrašą</button></div>
+  </div>
+
+  <h2>Istorija</h2>
+  <ul class="list" id="hist"></ul>
+  <div class="row" style="margin-top:10px">
+    <button id="moreBtn" class="grow" style="display:none">Rodyti visus</button>
+    <button id="copyBtn" class="grow">Kopijuoti</button>
+    <button id="clearBtn" class="grow">Išvalyti</button>
+  </div>
+  <textarea id="copyBox" readonly style="display:none"></textarea>
+
   <h2>Programėlė telefone</h2>
   <div class="small" id="installTxt"></div>
-  <div class="row" style="margin-top:8px">
-    <button id="installBtn" style="display:none">Įdiegti</button>
-    <button id="shareBtn">Siųsti nuorodą kolegai</button>
+  <div class="row" style="margin-top:10px">
+    <button id="installBtn" class="grow" style="display:none">Įdiegti</button>
+    <button id="shareBtn" class="grow">Siųsti kolegai</button>
   </div>
-</div>
-<div class="small" style="text-align:center" id="ver"></div>
 
-<div id="bar"><div class="in">
-  <div class="status" id="status">Tyla</div>
-  <div class="row" style="margin:4px 0 6px">
-    <button id="vM10" style="flex:0 0 auto;width:52px">−10</button>
-    <button id="vM5" style="flex:0 0 auto;width:48px">−5</button>
-    <div class="vol"><b id="volTxt">10 %</b><div class="small" id="dbTxt">−40 dBFS</div></div>
-    <button id="vP5" style="flex:0 0 auto;width:48px">+5</button>
-    <button id="vP10" style="flex:0 0 auto;width:52px">+10</button>
-  </div>
-  <input id="vol" type="range" min="0" max="100" step="1" value="10" style="height:28px">
-  <div class="row" style="margin-top:4px">
-    <button id="playBtn" class="big play">▶ Groti</button>
-    <button id="stopBtn" class="big stop">■ STOP</button>
-  </div>
-</div></div>
+  <details>
+    <summary>Kiti nustatymai</summary>
+    <label class="opt"><span>10 s apsauga nuo 70 %<small>Nuo 70 % tonas pats nutyla po 10 s. Įsijungia iš naujo kaskart paleidus programėlę.</small></span><input id="protect" type="checkbox" checked></label>
+    <label class="opt"><span>Paleidus programėlę pradėti nuo 10 %<small>Išjungus prisimenamas paskutinis intensyvumas.</small></span><input id="start10" type="checkbox"></label>
+    <label class="opt"><span>Lėtas ieškojimas: kiek Hz žemyn</span><input id="swHz" type="number" inputmode="decimal" min="0.5" max="50" step="0.5" value="5"></label>
+    <label class="opt"><span>Lėtas ieškojimas: per kiek sekundžių</span><input id="swSec" type="number" inputmode="numeric" min="2" max="120" step="1" value="20"></label>
+    <div class="small" id="ver" style="padding:12px 0"></div>
+  </details>
+</section>
+</div>
+<button id="miniStop" class="stop">STOP</button>
+
+<dialog id="dlgBt">
+  <h2>Bluetooth</h2>
+  <ol>
+    <li>Stiprintuvo rankeną nusukite ant 0.</li>
+    <li>UGREEN dėžutę įjunkite į USB-C maitinimą, jos garso išėjimą sujunkite su stiprintuvu.</li>
+    <li>Telefono Bluetooth nustatymuose prisijunkite prie UGREEN.</li>
+    <li>Telefono garsumą pakelkite iki galo ir įjunkite „Netrukdyti“.</li>
+    <li>Paleiskite toną ir rankeną sukite pamažu.</li>
+  </ol>
+  <p class="small">STOP per Bluetooth gali vėluoti kelias dešimtąsias sekundės.</p>
+  <button class="main" data-close>Supratau</button>
+</dialog>
+<dialog id="dlgWire">
+  <h2>Laidas</h2>
+  <ol>
+    <li>Stiprintuvo rankeną nusukite ant 0.</li>
+    <li>Prijunkite adapterį ir laidą.</li>
+    <li>Telefono garsumą pakelkite iki galo, įjunkite lėktuvo režimą.</li>
+    <li>Prieš klausydami taurės ištraukite adapterį iš telefono.</li>
+  </ol>
+  <button class="main" data-close>Supratau</button>
+</dialog>
+<dialog id="dlgHelp">
+  <h2>Kaip klausyti taurės</h2>
+  <ol>
+    <li>Virš dažnio įrašykite taurės pavadinimą.</li>
+    <li>Spauskite „Klausyti taurės“ ir bakstelėkite kraštą nagu.</li>
+    <li>Palaukite, kol nuslops, ir vėl bakstelėkite. Užtenka 3–4 kartų.</li>
+    <li>Spauskite „Baigti“. Dažnis nustatomas ir išsaugomas pats.</li>
+  </ol>
+  <label class="opt"><span>Klausyti iki</span><select id="recLen"><option value="10">10 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>
+  <label class="opt" id="micRow" style="display:none"><span>Mikrofonas</span><select id="micSel" style="flex:0 1 60%"></select></label>
+  <details style="margin:4px 0 14px"><summary style="font-size:16px;padding:12px 0">Naudoti garso failą</summary><input id="fileIn" type="file" accept="audio/*" style="width:100%"></details>
+  <button class="main" data-close>Gerai</button>
+</dialog>
+<dialog id="dlgDanger">
+  <h2>Galite sugadinti įrangą</h2>
+  <p>Be apsaugos tonas nuo 70 % gros tiek, kiek leisite. Ilgas garsus tonas gali sudeginti garsiakalbį arba stiprintuvą.</p>
+  <button class="main" id="keepSafe">Palikti apsaugą</button>
+  <button class="danger" id="dropSafe">Suprantu, išjungti</button>
+</dialog>
 
 <script>
 // ANALYSIS-START
@@ -349,89 +408,158 @@ const TT = (() => {
 
 (() => {
   const $ = id => document.getElementById(id);
+  const VERSION = '2026-12-21 B', HOT = 70, HOT_SEC = 10;
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
+  };
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const C = { fg: css('--fg'), dim: css('--dim'), gold: css('--gold'), hot: css('--hot'), edge: css('--edge') };
+  const fmt = f => f.toFixed(2);
+
   let ctx = null;
+  let freq = Math.min(20000, Math.max(20, +store.get('freq', 612) || 612));
+  let level = 10, osc = null, fadeG = null, volG = null, merger = null;
+  let playT0 = 0, stopAt = 0, sweep = null, sweepBack = null, lastStop = 0, tickTimer = null, wakeLock = null, lastMsg = '';
+
   // iOS: 'playback' ignores the mute switch but forbids the microphone, so recording switches to 'auto'.
   function session(type){ try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
   function getCtx(){
-    if (!ctx) {
-      session('playback');
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-    }
+    if (!ctx) { session('playback'); ctx = new (window.AudioContext || window.webkitAudioContext)(); }
     if (ctx.state !== 'running') ctx.resume();
     return ctx;
   }
-
-  // ---------- state ----------
-  let freq = 612.0, fineCenter = 612.0;
-  let level = 10;               // %
-  let osc = null, fadeG = null, volG = null, merger = null;
-  let playT0 = 0, stopAt = 0, sweep = null, lastStop = 0, tickTimer = null;
-  let wakeLock = null;
-  const QUIET = 20;
-
-  const gainOf = p => Math.pow(p / 100, 2);
-  function fmt(f){ return f.toFixed(2); }
+  // Relative horizontal drag: a tap or a vertical page swipe never changes the value.
+  function dragX(el, start, move){
+    let x0 = 0, v0 = 0, live = false, on = false;
+    el.addEventListener('pointerdown', e => { x0 = e.clientX; on = true; live = false; });
+    el.addEventListener('pointermove', e => {
+      if (!on) return;
+      if (!live) { if (Math.abs(e.clientX - x0) < 6) return; live = true; x0 = e.clientX; v0 = start(); try { el.setPointerCapture(e.pointerId); } catch (err) {} }
+      move(v0, e.clientX - x0);
+    });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { on = live = false; });
+  }
+  function fit(cv){
+    const d = Math.min(3, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+    const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+    return [g, w, h];
+  }
 
   // ---------- frequency ----------
   function curFreq(){
-    if (sweep && ctx) {
-      const t = Math.min(1, Math.max(0, (ctx.currentTime - sweep.t0) / sweep.T));
-      return sweep.f0 + (sweep.f1 - sweep.f0) * t;
-    }
-    return freq;
+    if (!sweep || !ctx) return freq;
+    const t = Math.min(1, Math.max(0, (ctx.currentTime - sweep.t0) / sweep.T));
+    return sweep.f0 + (sweep.f1 - sweep.f0) * t;
+  }
+  function swLabel(){
+    const b = $('swBtn');
+    b.classList.toggle('on', !!sweep);
+    b.textContent = sweep ? 'Šiaudelis šoka? Sustoti čia'
+      : sweepBack !== null ? 'Ieškoti iš naujo nuo ' + fmt(sweepBack) + ' Hz'
+      : 'Lėtai ieškoti žemyn (' + (+$('swHz').value || 5) + ' Hz per ' + (+$('swSec').value || 20) + ' s)';
   }
   function freezeSweep(){
     if (!sweep) return;
     freq = curFreq(); sweep = null;
     if (osc) { const now = ctx.currentTime; osc.frequency.cancelScheduledValues(now); osc.frequency.setValueAtTime(freq, now); }
-    $('swGo').textContent = '▼ Slinkti';
+    swLabel();
   }
-  function setFreq(f, recenter){
-    freezeSweep();
+  function setFreq(f){
+    freezeSweep(); sweepBack = null; swLabel();
     freq = Math.min(20000, Math.max(20, Math.round(f * 1000) / 1000));
-    if (recenter || Math.abs(freq - fineCenter) > 5) fineCenter = Math.round(freq * 100) / 100;
     if (osc) { const now = ctx.currentTime; osc.frequency.cancelScheduledValues(now); osc.frequency.setTargetAtTime(freq, now, 0.01); }
+    store.set('freq', freq);
     showFreq();
   }
-  function showFreq(){
-    const f = curFreq();
-    $('freqTxt').textContent = fmt(f);
-    const fi = $('fine');
-    fi.min = (fineCenter - 5).toFixed(2); fi.max = (fineCenter + 5).toFixed(2);
-    if (document.activeElement !== fi) fi.value = f.toFixed(2);
-    $('fineLo').textContent = fmt(fineCenter - 5); $('fineHi').textContent = fmt(fineCenter + 5);
-    if (document.activeElement !== $('freqIn')) $('freqIn').value = fmt(f);
+  const PX = 46;   // dial pixels per Hz
+  let dialF = null;
+  function drawDial(force){
+    const f = curFreq(); if (f === dialF && !force) return; dialF = f;
+    const [g, w, h] = fit($('dial')); if (!w) return;
+    g.textAlign = 'center'; g.font = '600 13px system-ui';
+    const a = Math.ceil((f - w / 2 / PX) * 10), b = Math.floor((f + w / 2 / PX) * 10);
+    for (let k = a; k <= b; k++) {
+      const x = w / 2 + (k / 10 - f) * PX, one = k % 10 === 0, half = k % 5 === 0;
+      g.globalAlpha = Math.max(0.12, 1 - Math.abs(x - w / 2) / (w / 2));
+      g.fillStyle = one ? C.fg : C.dim;
+      g.fillRect(x - (one ? 1 : .5), 0, one ? 2 : 1, h * (one ? .42 : half ? .3 : .18));
+      if (one) g.fillText(k / 10, x, h - 9);
+    }
+    g.globalAlpha = 1; g.fillStyle = C.gold; g.fillRect(w / 2 - 1.5, 0, 3, h * .58);
+    $('dial').setAttribute('aria-valuenow', fmt(f));
   }
-  const order = [-10, -1, -0.5, -0.1, -0.01, 0.01, 0.1, 0.5, 1, 10];
-  for (const s of order) {
+  function showFreq(){
+    if (document.activeElement !== $('freqIn')) $('freqIn').value = fmt(curFreq());
+    drawDial();
+  }
+  dragX($('dial'), curFreq, (f0, dx) => setFreq(f0 - dx / PX));
+  $('dial').onkeydown = e => { const d = { ArrowRight: .1, ArrowUp: .1, ArrowLeft: -.1, ArrowDown: -.1 }[e.key]; if (d) { e.preventDefault(); setFreq(curFreq() + d); } };
+  for (const s of [-10, -1, -0.5, -0.1, -0.01, 10, 1, 0.5, 0.1, 0.01]) {
     const b = document.createElement('button');
     b.textContent = (s > 0 ? '+' : '−') + Math.abs(s);
     b.onclick = () => setFreq(curFreq() + s);
     $('steps').appendChild(b);
   }
-  $('fine').oninput = e => setFreq(parseFloat(e.target.value));
-  $('center').onclick = () => { fineCenter = Math.round(curFreq() * 100) / 100; showFreq(); };
-  $('setF').onclick = () => { const v = parseFloat(String($('freqIn').value).replace(',', '.')); if (v > 0) setFreq(v, true); };
-  $('freqIn').onkeydown = e => { if (e.key === 'Enter') $('setF').onclick(); };
+  $('freqIn').onfocus = e => { freezeSweep(); setTimeout(() => e.target.select(), 0); };
+  $('freqIn').onblur = e => { const v = parseFloat(e.target.value.replace(',', '.')); if (v >= 20 && v <= 20000 && fmt(v) !== fmt(freq)) setFreq(v); else showFreq(); };
+  $('freqIn').onkeydown = $('glassName').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 
-  // ---------- volume ----------
+  // ---------- slow search ----------
+  $('swBtn').onclick = () => {
+    if (sweep) { freezeSweep(); store.set('freq', freq); addHist('grojant', freq, null); lastMsg = ''; flash('Įsiminta: ' + fmt(freq) + ' Hz'); showFreq(); return; }
+    if (recording) return;
+    const base = sweepBack !== null ? sweepBack : freq;
+    const hz = Math.min(50, Math.max(0.5, +$('swHz').value || 5)), T = Math.min(120, Math.max(2, +$('swSec').value || 20));
+    freq = base; sweepBack = null;
+    if (!osc) play();
+    const now = ctx.currentTime;
+    sweep = { f0: base, f1: Math.max(20, base - hz), t0: now, T };
+    osc.frequency.cancelScheduledValues(now); osc.frequency.setValueAtTime(base, now); osc.frequency.linearRampToValueAtTime(sweep.f1, now + T);
+    swLabel();
+  };
+  for (const id of ['swHz', 'swSec']) { $(id).value = store.get(id, $(id).value); $(id).onchange = () => { store.set(id, $(id).value); swLabel(); }; }
+
+  // ---------- intensity ----------
+  const gainOf = p => Math.pow(p / 100, 2);
   function setLevel(p){
     level = Math.max(0, Math.min(100, Math.round(p)));
-    $('vol').value = level;
     $('volTxt').textContent = level + ' %';
-    $('dbTxt').textContent = level ? (20 * Math.log10(gainOf(level))).toFixed(1) + ' dBFS' : '−∞';
+    $('volFill').style.width = level + '%';
+    $('vol').classList.toggle('hot', level >= HOT);
+    $('vol').setAttribute('aria-valuenow', level);
+    store.set('level', level);
     if (volG) volG.gain.setTargetAtTime(gainOf(level), ctx.currentTime, 0.08);
-    if (osc && level > QUIET && $('burstOn').checked && !stopAt) armBurst();
+    guard();
   }
-  $('vol').oninput = e => setLevel(+e.target.value);
+  dragX($('vol'), () => level, (v0, dx) => setLevel(v0 + dx / $('vol').clientWidth * 100));
+  $('vol').onkeydown = e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); setLevel(level + d); } };
   $('vM10').onclick = () => setLevel(level - 10); $('vM5').onclick = () => setLevel(level - 5);
   $('vP5').onclick = () => setLevel(level + 5); $('vP10').onclick = () => setLevel(level + 10);
 
-  // ---------- output: Bluetooth or cable ----------
-  let out = 'bt', keep = null;
-  try { out = localStorage.getItem('tauresTonas.out') || 'bt'; } catch (e) {}
+  // Safety net: from HOT % a tone lasts at most HOT_SEC, then fades out by itself.
+  function guard(){
+    if (!osc) return;
+    const need = $('protect').checked && level >= HOT;
+    if (need && !stopAt) { stopAt = ctx.currentTime + HOT_SEC; osc.stop(stopAt + 1.5); }   // audio-clock backstop if page timers stall
+    else if (!need && stopAt) { stopAt = 0; osc.stop(ctx.currentTime + 864000); }
+  }
+  $('protect').checked = true;
+  $('protect').onchange = () => {
+    if ($('protect').checked) { guard(); return; }
+    $('protect').checked = true;
+    $('dlgDanger').showModal();
+  };
+  $('keepSafe').onclick = () => $('dlgDanger').close();
+  $('dropSafe').onclick = () => { $('protect').checked = false; $('dlgDanger').close(); guard(); tick(); };
+  $('start10').checked = store.get('start10', '1') === '1';
+  $('start10').onchange = () => store.set('start10', $('start10').checked ? '1' : '0');
+
+  // ---------- output ----------
+  let out = store.get('out', ''), keep = null;
   // Bluetooth receivers fall asleep in silence and swallow the start of the next tone.
-  // An inaudible 30 Hz signal at -70 dBFS keeps the link open between bursts.
+  // An inaudible 30 Hz signal at -70 dBFS keeps the link open between tones.
   function startKeepAlive(){
     if (out !== 'bt' || keep) return;
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -442,39 +570,29 @@ const TT = (() => {
   function stopKeepAlive(){ if (keep) { try { keep.o.stop(); keep.g.disconnect(); } catch (e) {} keep = null; } }
   function setOut(v){
     if (v !== out) { stop(0.02); stopKeepAlive(); }
-    out = v;
-    try { localStorage.setItem('tauresTonas.out', v); } catch (e) {}
+    out = v; store.set('out', v);
     $('outBt').classList.toggle('sel', v === 'bt'); $('outWire').classList.toggle('sel', v === 'wire');
-    $('remind').textContent = v === 'bt'
-      ? '⚠️ Stiprintuvo rankena ant 0, kol jungiate. Prijunkite imtuvą telefono Bluetooth nustatymuose, telefono garsumą – iki galo. Įjunkite „Netrukdyti“. STOP per Bluetooth gali vėluoti kelias dešimtąsias sekundės. Pliūpsniai ≤ 10 s, tarp jų pauzė.'
-      : '⚠️ Lėktuvo režimas / „Netrukdyti“. Stiprintuvo rankena ant 0, kol jungiate laidą. Telefono garsumas – iki galo. Pliūpsniai ≤ 10 s, tarp jų pauzė. Įrašant ištraukite adapterį iš telefono.';
   }
-  $('outBt').onclick = () => setOut('bt'); $('outWire').onclick = () => setOut('wire');
+  $('outBt').onclick = () => { setOut('bt'); $('dlgBt').showModal(); };
+  $('outWire').onclick = () => { setOut('wire'); $('dlgWire').showModal(); };
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+  document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+  $('helpBtn').onclick = () => $('dlgHelp').showModal();
   // The receiver or cable was connected or lost: never let a loud tone jump to another output.
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => {
     if (!osc) return;
-    stop(0.01); $('recInfo').textContent = 'Pasikeitė garso įrenginys, todėl tonas sustabdytas. Patikrinkite Bluetooth ar laidą.';
-    lastMsg = 'Pasikeitė garso įrenginys – sustabdyta';
+    stop(0.01); lastMsg = 'Pasikeitė garso įrenginys, tonas sustabdytas'; tick();
   });
-  let lastMsg = '';
 
   // ---------- play / stop ----------
-  function burstSec(){ return Math.min(10, Math.max(1, +$('burstS').value || 5)); }
-  function armBurst(){
-    stopAt = ctx.currentTime + burstSec();
-    osc.stop(stopAt + 1.5);   // backstop on the audio clock, in case the page's timers stall
-  }
   async function keepAwake(){
     try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } } catch (e) {}
   }
   function play(){
-    if (recording) return;
-    const c = getCtx();
-    if (osc) return;
-    if ($('quietStart').checked) setLevel(10);
-    const now = c.currentTime;
+    if (recording || osc) return;
+    const c = getCtx(), now = c.currentTime;
     osc = c.createOscillator(); osc.type = 'sine';
-    osc.frequency.setValueAtTime(curFreq(), now);
+    osc.frequency.setValueAtTime(freq, now);
     fadeG = c.createGain(); fadeG.gain.setValueAtTime(0, now); fadeG.gain.setTargetAtTime(1, now, 0.3);
     volG = c.createGain(); volG.gain.setValueAtTime(gainOf(level), now);
     merger = c.createChannelMerger(2);
@@ -482,283 +600,247 @@ const TT = (() => {
     merger.connect(c.destination);
     osc.start(now);
     { const o = osc; o.onended = () => { if (osc === o) stop(0.02); }; }
-    startKeepAlive();
-    if (sweep) { osc.frequency.setValueAtTime(curFreq(), now); osc.frequency.linearRampToValueAtTime(sweep.f1, sweep.t0 + sweep.T); }
     playT0 = now; stopAt = 0; lastMsg = '';
-    if (level > QUIET && $('burstOn').checked) armBurst();
-    $('playBtn').classList.add('on');
-    keepAwake();
-    tick();
+    guard(); startKeepAlive(); keepAwake();
+    $('playBtn').classList.add('on'); $('playBtn').textContent = 'Groja';
+    tick(); requestAnimationFrame(rim); mini();
   }
   function stop(tc){
     if (!osc) return;
     freezeSweep();
     const now = ctx.currentTime, o = osc, nodes = [fadeG, volG, merger];
-    fadeG.gain.setTargetAtTime(0, now, tc || 0.02);
-    o.stop(now + (tc || 0.02) * 10);
     o.onended = () => { try { o.disconnect(); nodes.forEach(n => n.disconnect()); } catch (e) {} };
-    osc = null; fadeG = null; volG = null; merger = null; stopAt = 0;
+    fadeG.gain.setTargetAtTime(0, now, tc);
+    o.stop(now + tc * 10);
+    osc = fadeG = volG = merger = null; stopAt = 0;
     lastStop = performance.now();
-    $('playBtn').classList.remove('on');
+    $('playBtn').classList.remove('on'); $('playBtn').textContent = 'Groti';
+    mini(); tick();
   }
   $('playBtn').onclick = play;
-  $('stopBtn').onclick = () => stop(0.02);
+  $('stopBtn').onclick = $('miniStop').onclick = () => stop(0.02);
   window.addEventListener('pagehide', () => { stop(0.01); stopKeepAlive(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(0.01); stopKeepAlive(); } else if (wakeLock === null && osc) keepAwake(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(0.01); stopKeepAlive(); } });
 
+  function flash(t){ lastMsg = t; clearTimeout(flash.t); flash.t = setTimeout(() => { if (lastMsg === t) lastMsg = ''; }, 3000); tick(); }
   function tick(){
     clearTimeout(tickTimer);
-    const st = $('status');
+    const st = $('status'); let s = 'Tyla', hot = false;
     if (osc) {
-      const now = ctx.currentTime, el = now - playT0;
-      if (sweep && now >= sweep.t0 + sweep.T) { freq = sweep.f1; sweep = null; $('swGo').textContent = '▼ Slinkti'; }
-      if ($('burstOn').checked && stopAt && now >= stopAt) { stop(0.1); st.textContent = 'Pliūpsnis baigtas'; st.className = 'status'; }
-      else {
-        let s = '▶ ' + el.toFixed(1) + ' s';
-        if (stopAt) s += ' · liko ' + Math.max(0, stopAt - now).toFixed(1) + ' s';
-        else if (level <= QUIET) s += ' · tylus režimas';
-        if (sweep) s += ' · slenka';
-        st.textContent = s;
-        st.className = 'status' + ((el > 10 && level > QUIET) ? ' hot' : '');
-      }
+      const now = ctx.currentTime;
+      if (sweep && now >= sweep.t0 + sweep.T) { const b = sweep.f0; freq = sweep.f1; sweep = null; sweepBack = b; swLabel(); }
+      if (stopAt && now >= stopAt) { stop(0.1); lastMsg = 'Apsauga: 10 s nuo 70 % baigėsi'; return tick(); }
+      hot = level >= HOT;
+      s = stopAt ? 'Liko ' + Math.max(0, stopAt - now).toFixed(1) + ' s'
+        : hot ? 'Be apsaugos · ' + (now - playT0).toFixed(1) + ' s'
+        : lastMsg || (sweep ? 'Ieškoma · ' : 'Groja · ') + (now - playT0).toFixed(1) + ' s';
       showFreq();
-    } else if (lastStop) {
-      const p = (performance.now() - lastStop) / 1000;
-      st.textContent = lastMsg || 'Tyla · pauzė ' + p.toFixed(0) + ' s';
-      st.className = 'status';
-    }
+    } else if (lastMsg) s = lastMsg;
+    else if (lastStop) s = 'Tyla · ' + ((performance.now() - lastStop) / 1000).toFixed(0) + ' s';
+    st.textContent = s; st.classList.toggle('hot', hot);
     tickTimer = setTimeout(tick, 100);
   }
 
-  // ---------- sweep ----------
-  $('swGo').onclick = () => {
-    if (sweep) { freezeSweep(); return; }
-    const a = Math.abs(+$('swA').value || 0), b = Math.abs(+$('swB').value || 5), T = Math.max(1, +$('swT').value || 20);
-    const base = curFreq();
-    const c = getCtx(), now = c.currentTime;
-    sweep = { f0: base - a, f1: base - b, t0: now, T };
-    freq = sweep.f0;
-    if (osc) { osc.frequency.cancelScheduledValues(now); osc.frequency.setValueAtTime(sweep.f0, now); osc.frequency.linearRampToValueAtTime(sweep.f1, now + T); }
-    else play();
-    $('swGo').textContent = '⏸ Sustabdyti slinkimą';
-  };
-  $('swHere').onclick = () => { freezeSweep(); fineCenter = Math.round(freq * 100) / 100; showFreq(); addHist('grojant', freq, NaN); };
+  // ---------- glass rim seen from above, bending in its real two-lobe shape ----------
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function rim(t){
+    const [g, w, h] = fit($('rim')); if (!w) return;
+    const on = !!osc, a = on ? 0.02 + 0.11 * level / 100 : 0, ph = calm ? 1 : Math.sin((t || 0) / 55);
+    const rx = Math.min(w / 2 - 14, 176), ry = h / 2 - 8, col = on ? (level >= HOT ? C.hot : C.gold) : C.edge;
+    for (let k = 0; k < 3; k++) {
+      const amp = a * ph * (1 - k * .25), s = 1 - k * .045;
+      g.beginPath();
+      for (let i = 0; i <= 90; i++) {
+        const q = i / 90 * 2 * Math.PI, r = s * (0.89 + amp * Math.cos(2 * q));
+        const x = w / 2 + rx * r * Math.cos(q), y = h / 2 + ry * r * Math.sin(q);
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.strokeStyle = col; g.globalAlpha = [0.95, .35, .15][k]; g.lineWidth = k ? 1.5 : 3; g.stroke();
+    }
+    g.globalAlpha = 1;
+    if (on) requestAnimationFrame(rim);
+    else if (t) rim();
+  }
+
+  // ---------- pages ----------
+  const pages = $('pages');
+  const goTo = id => $(id).scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+  $('downBtn').onclick = () => goTo('p2'); $('upBtn').onclick = () => goTo('p1');
+  function mini(){ $('miniStop').style.display = osc && pages.scrollTop > pages.clientHeight / 2 ? 'block' : 'none'; }
+  pages.addEventListener('scroll', mini, { passive: true });
 
   // ---------- history ----------
-  let hist = [];
-  try { hist = JSON.parse(localStorage.getItem('tauresTonas.v1') || '[]'); } catch (e) {}
-  function saveHist(){ try { localStorage.setItem('tauresTonas.v1', JSON.stringify(hist.slice(0, 300))); } catch (e) {} }
+  let hist = [], showAll = false;
+  try { hist = JSON.parse(store.get('v1', '[]')) || []; } catch (e) {}
+  const saveHist = () => store.set('v1', JSON.stringify(hist.slice(0, 300)));
+  const spreadOf = a => Math.max(...a) - Math.min(...a);
+  const hasT = h => typeof h.t60 === 'number' && !isNaN(h.t60);
   function addHist(kind, f, t60, extra){
     const h = Object.assign({ g: $('glassName').value.trim(), kind, f, t60, t: Date.now() }, extra || {});
-    hist.unshift(h);
-    saveHist(); drawHist();
+    hist.unshift(h); saveHist(); drawHist();
     return h;
   }
-  const spreadOf = a => a.length > 1 ? Math.max(...a) - Math.min(...a) : NaN;
   function statsRows(){
-    const groups = {};
-    for (const h of hist) if (h.kind !== 'grojant') (groups[h.g || '—'] = groups[h.g || '—'] || []).push(h.f);
-    return Object.entries(groups).map(([g, fs]) => {
-      const n = fs.length, mean = fs.reduce((a, b) => a + b, 0) / n;
-      const sd = n > 1 ? Math.sqrt(fs.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (n - 1)) : NaN;
-      return { g, n, mean, min: Math.min(...fs), max: Math.max(...fs), sd };
-    });
+    const m = new Map();
+    for (const h of hist) if (h.kind !== 'grojant') { const k = h.g || 'Be pavadinimo'; if (!m.has(k)) m.set(k, []); m.get(k).push(h.f); }
+    return [...m].map(([g, a]) => ({ g, n: a.length, mean: a.reduce((x, y) => x + y, 0) / a.length, spread: spreadOf(a) }));
   }
-  function statLine(r){
-    return r.n < 2 ? 'vid. ' + fmt(r.mean) + ' Hz · 1 matavimas'
-      : 'vid. ' + fmt(r.mean) + ' Hz · ' + fmt(r.min) + '–' + fmt(r.max) + ' (skirtumas ' + (r.max - r.min).toFixed(2) + ' Hz, σ ' + r.sd.toFixed(2) + ') · ' + r.n + ' mat.';
+  const nMat = n => n + (n % 10 === 1 && n % 100 !== 11 ? ' matavimas' : n % 10 >= 2 && !(n % 100 >= 11 && n % 100 <= 19) ? ' matavimai' : ' matavimų');
+  function item(ul, name, sub, val, vsub, click){
+    const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+    const put = (p, tag, t) => { const e = document.createElement(tag); e.textContent = t; p.appendChild(e); };
+    put(a, 'span', name); if (sub) put(a, 'small', sub);
+    put(b, 'b', val); if (vsub) put(b, 'small', vsub);
+    li.append(a, b); if (click) li.onclick = click; ul.appendChild(li);
   }
-  function drawStats(){
-    const ul = $('stats'); ul.innerHTML = '';
-    const rows = statsRows();
-    if (!rows.length) { ul.innerHTML = '<li><span>Dar nėra matavimų</span></li>'; return; }
-    for (const r of rows) {
-      const li = document.createElement('li');
-      const a = document.createElement('span'); a.textContent = r.g;
-      const b = document.createElement('b'); b.textContent = statLine(r); b.style.textAlign = 'right';
-      li.append(a, b); li.onclick = () => setFreq(r.mean, true); ul.appendChild(li);
-    }
+  function empty(ul, t){ const li = document.createElement('li'); li.className = 'small'; li.textContent = t; ul.appendChild(li); }
+  function pick(f, g){ setFreq(f); $('glassName').value = g || ''; goTo('p1'); }
+  function when(t){
+    const d = new Date(t), hm = d.toLocaleTimeString('lt-LT', { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? hm : d.toLocaleDateString('lt-LT', { month: '2-digit', day: '2-digit' }) + ' ' + hm;
   }
   function drawHist(){
-    drawStats();
-    const ul = $('hist'); ul.innerHTML = '';
-    if (!hist.length) { ul.innerHTML = '<li><span>Tuščia</span></li>'; return; }
-    for (const h of hist) {
-      const li = document.createElement('li');
-      const d = new Date(h.t);
-      const left = document.createElement('span');
-      left.textContent = d.toLocaleTimeString('lt-LT', { hour: '2-digit', minute: '2-digit' }) + ' · ' + (h.g || '—') + ' · ' + (h.kind === 'grojant' ? 'grojant' : 'bakst.');
-      const right = document.createElement('b');
-      right.textContent = fmt(h.f) + ' Hz' + (isNaN(h.t60) || h.t60 == null ? '' : ' · ' + h.t60.toFixed(1) + ' s') + (h.taps ? ' · ' + h.taps + ' bakst.' + (h.tapSpread >= 0 ? ' ±' + (h.tapSpread / 2).toFixed(2) : '') : '');
-      li.append(left, right);
-      li.onclick = () => setFreq(h.f, true);
-      ul.appendChild(li);
-    }
+    const s = $('stats'), u = $('hist'); s.textContent = u.textContent = '';
+    const rows = statsRows();
+    for (const r of rows) item(s, r.g, nMat(r.n), fmt(r.mean) + ' Hz', r.n > 1 ? 'skirtumas ' + fmt(r.spread) + ' Hz' : '', () => pick(r.mean, r.g === 'Be pavadinimo' ? '' : r.g));
+    if (!rows.length) empty(s, 'Dar nėra matavimų.');
+    for (const h of showAll ? hist : hist.slice(0, 8)) item(u, h.g || 'Be pavadinimo', when(h.t) + (h.kind === 'grojant' ? ', rasta grojant' : ', klausant'), fmt(h.f) + ' Hz', hasT(h) ? 'skamba ' + h.t60.toFixed(1) + ' s' : '', () => pick(h.f, h.g));
+    if (!hist.length) empty(u, 'Čia atsiras kiekvienas matavimas.');
+    $('moreBtn').style.display = !showAll && hist.length > 8 ? '' : 'none';
   }
+  $('moreBtn').onclick = () => { showAll = true; drawHist(); };
   let clearArm = 0;
-  $('clearHist').onclick = () => {
-    const b = $('clearHist');
-    if (Date.now() - clearArm < 3000) { hist = []; saveHist(); drawHist(); b.textContent = 'Išvalyti'; clearArm = 0; return; }
-    clearArm = Date.now(); b.textContent = 'Spauskite dar kartą, kad išvalytumėte';
-    setTimeout(() => { if (clearArm && Date.now() - clearArm >= 3000) { b.textContent = 'Išvalyti'; clearArm = 0; } }, 3100);
+  $('clearBtn').onclick = () => {
+    const b = $('clearBtn'); clearTimeout(clearArm);
+    if (b.dataset.arm) { hist = []; lastEntry = null; saveHist(); drawHist(); delete b.dataset.arm; b.textContent = 'Išvalyti'; return; }
+    b.dataset.arm = 1; b.textContent = 'Tikrai išvalyti?';
+    clearArm = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Išvalyti'; }, 3000);
   };
   function histText(){
-    const L = ['Taurės tonas – matavimai ' + new Date().toLocaleString('lt-LT'), '', 'PALYGINIMAS'];
-    for (const r of statsRows()) L.push(r.g + ': ' + statLine(r));
-    L.push('', 'ISTORIJA (laikas; taurė; būdas; Hz; skambėjimas s; bakstelėjimai; atskiri bakstelėjimai)');
-    for (const h of hist.slice().reverse()) L.push([new Date(h.t).toLocaleTimeString('lt-LT'), h.g || '—', h.kind === 'grojant' ? 'grojant' : 'bakst.', h.f.toFixed(3),
-      (h.t60 == null || isNaN(h.t60)) ? '' : h.t60.toFixed(1), h.taps || '', (h.perTap || []).map(v => v.toFixed(2)).join(' ')].join('; '));
+    const L = ['Taurės tonas, matavimai ' + new Date().toLocaleString('lt-LT'), ''];
+    for (const r of statsRows()) L.push(r.g + ': vid. ' + r.mean.toFixed(3) + ' Hz, ' + nMat(r.n) + (r.n > 1 ? ', skirtumas ' + r.spread.toFixed(3) + ' Hz' : ''));
+    L.push('', 'laikas; taurė; būdas; Hz; skambėjimas s; atskiri bakstelėjimai');
+    for (const h of hist.slice().reverse()) L.push([new Date(h.t).toLocaleString('lt-LT'), h.g || '-', h.kind === 'grojant' ? 'grojant' : 'klausant', h.f.toFixed(3), hasT(h) ? h.t60.toFixed(1) : '', (h.perTap || []).map(fmt).join(' ')].join('; '));
     return L.join('\n');
   }
-  $('copyHist').onclick = async () => {
-    const t = histText(), box = $('copyBox');
-    box.value = t; box.style.display = '';
-    try { await navigator.clipboard.writeText(t); $('copyHist').textContent = 'Nukopijuota ✓'; }
-    catch (e) { box.select(); $('copyHist').textContent = 'Pažymėkite tekstą ir kopijuokite'; }
-    setTimeout(() => $('copyHist').textContent = 'Kopijuoti viską', 2500);
+  $('copyBtn').onclick = async () => {
+    const t = histText(), b = $('copyBtn');
+    try { await navigator.clipboard.writeText(t); b.textContent = 'Nukopijuota'; setTimeout(() => b.textContent = 'Kopijuoti', 2000); }
+    catch (e) { $('copyBox').value = t; $('copyBox').style.display = ''; $('copyBox').select(); }
   };
-  drawHist();
 
-  // ---------- recording ----------
+  // ---------- listening ----------
   let recording = false, finishRec = null, lastRes = null, selPeak = null, lastEntry = null, lastRec = null;
+  function say(t){ $('info').textContent = t; $('info').style.display = t ? '' : 'none'; $('peaks').style.display = t ? 'none' : ''; }
   async function listMics(){
     try {
-      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
-      const sel = $('micSel');
-      if (devs.length > 1) {
-        const cur = sel.value; sel.innerHTML = '';
-        devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || ('Mikrofonas ' + (i + 1)); sel.appendChild(o); });
-        if (cur) sel.value = cur;
-        sel.style.display = '';
-      }
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'), sel = $('micSel'), cur = sel.value;
+      if (devs.length < 2) return;
+      sel.textContent = '';
+      devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Mikrofonas ' + (i + 1); sel.appendChild(o); });
+      if (cur) sel.value = cur;
+      $('micRow').style.display = '';
     } catch (e) {}
   }
+  let opening = false;
   $('recBtn').onclick = async () => {
-    if (recording) { if (finishRec) finishRec(); return; }
+    if (recording) { finishRec(); return; }
+    if (opening) return;
     stop(0.02); stopKeepAlive();
-    const info = $('recInfo');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { info.textContent = 'Mikrofonas čia nepasiekiamas. Įkelkite įrašą žemiau.'; return; }
-    const c = getCtx();
-    let stream;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('Mikrofonas čia nepasiekiamas.'); return; }
+    opening = true;
+    const c = getCtx(); let stream;
     session('auto');
     try {
       const a = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
       if ($('micSel').value) a.deviceId = { exact: $('micSel').value };
       stream = await navigator.mediaDevices.getUserMedia({ audio: a });
     } catch (e) {
-      info.textContent = 'Mikrofonas neleidžiamas (' + e.name + '). Įkelkite įrašą: telefono diktofonu įrašykite kelis bakstelėjimus ir pasirinkite failą žemiau.';
-      session('playback');
+      session('playback'); opening = false;
+      say(e.name === 'NotAllowedError' ? 'Leiskite naudoti mikrofoną telefono nustatymuose ir bandykite dar kartą.' : 'Mikrofono įjungti nepavyko. Bandykite dar kartą.');
       return;
     }
-    listMics();
+    opening = false; stop(0.02);
+    listMics(); if (c.state !== 'running') c.resume(); keepAwake();
     recording = true;
-    const btn = $('recBtn'); btn.classList.add('on');
-    const src = c.createMediaStreamSource(stream);
-    const proc = c.createScriptProcessor(4096, 1, 1);
-    const mute = c.createGain(); mute.gain.value = 0;
-    const chunks = []; let n = 0; const recSec = +$('recLen').value || 20, need = Math.round(c.sampleRate * recSec);
-    const t0 = performance.now();
-    let peakHold = 0;
+    const btn = $('recBtn'), txt = $('recTxt'); btn.classList.add('on'); txt.textContent = 'Klausau…';
+    const src = c.createMediaStreamSource(stream), proc = c.createScriptProcessor(4096, 1, 1), mute = c.createGain(); mute.gain.value = 0;
+    const chunks = [], recSec = +$('recLen').value || 20, need = Math.round(c.sampleRate * recSec); let n = 0, peak = 0;
     proc.onaudioprocess = ev => {
       if (!recording) return;
-      const d = ev.inputBuffer.getChannelData(0);
-      chunks.push(new Float32Array(d)); n += d.length;
+      const d = ev.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d)); n += d.length;
       let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i]));
-      peakHold = Math.max(peakHold, m);
-      const dbv = 20 * Math.log10(m + 1e-9);
-      $('meter').style.width = Math.max(0, Math.min(100, (dbv + 60) / 60 * 100)) + '%';
-      btn.textContent = '⏹ Baigti · liko ' + Math.max(0, recSec - (performance.now() - t0) / 1000).toFixed(0) + ' s';
+      peak = Math.max(peak, m);
+      $('meter').style.transform = 'scaleX(' + Math.max(0, Math.min(1, (20 * Math.log10(m + 1e-9) + 60) / 60)) + ')';
+      txt.textContent = 'Baigti · liko ' + Math.max(0, Math.ceil((need - n) / c.sampleRate)) + ' s';
       if (n >= need) finish();
     };
     src.connect(proc); proc.connect(mute); mute.connect(c.destination);
-    info.textContent = 'Bakstelėkite, palaukite kol nuslops, vėl bakstelėkite. Baigę spauskite „Baigti“.';
+    say('Bakstelėkite, palaukite, kol nuslops, ir vėl bakstelėkite');
     finishRec = finish;
     function finish(){
       if (!recording) return;
       recording = false; finishRec = null;
       try { src.disconnect(); proc.disconnect(); mute.disconnect(); } catch (e) {}
-      const micName = (stream.getAudioTracks()[0] || {}).label || '';
+      const mic = (stream.getAudioTracks()[0] || {}).label || '';
       stream.getTracks().forEach(t => t.stop());
       session('playback');
-      btn.classList.remove('on'); btn.textContent = '🎙 Klausyti dar kartą';
-      $('meter').style.width = '0';
+      btn.classList.remove('on'); txt.textContent = 'Klausyti dar kartą'; $('meter').style.transform = 'scaleX(0)';
+      if (peak < 0.003) { say(out === 'wire' ? 'Labai tylu. Ar ištrauktas adapteris?' : 'Labai tylu. Bandykite arčiau telefono.'); return; }
       const x = new Float32Array(n); let o = 0; for (const ch of chunks) { x.set(ch, o); o += ch.length; }
-      if (peakHold < 0.003) { info.textContent = 'Labai tylu. Ar adapteris ištrauktas? Ar mikrofonas leidžiamas?'; return; }
-      runAnalysis(x, c.sampleRate, micName);
+      runAnalysis(x, c.sampleRate, mic);
     }
   };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && finishRec) finishRec(); });
   $('fileIn').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    const info = $('recInfo'); info.textContent = 'Skaitau failą…';
-    try {
-      const c = getCtx();
-      const buf = await c.decodeAudioData(await f.arrayBuffer());
-      let x = buf.getChannelData(0);
-      const maxN = Math.round(buf.sampleRate * 60);
-      if (x.length > maxN) { info.textContent = 'Įrašas ilgas, naudoju pirmas 60 s.'; x = x.slice(0, maxN); }
-      runAnalysis(x, buf.sampleRate);
-    } catch (err) { info.textContent = 'Nepavyko perskaityti failo (' + err.name + ').'; }
+    $('dlgHelp').close(); say('Skaitau failą…');
+    try { const b = await getCtx().decodeAudioData(await f.arrayBuffer()); runAnalysis(b.getChannelData(0).slice(0, b.sampleRate * 60), b.sampleRate, ''); }
+    catch (err) { say('Šio failo perskaityti nepavyko.'); }
     e.target.value = '';
   };
-
   function runAnalysis(x, fs, mic){
-    const info = $('recInfo');
-    info.textContent = 'Skaičiuoju…';
+    say('Skaičiuoju…');
     setTimeout(() => {
-      const r = TT.analyze(x, fs);
-      if (r.error) { info.textContent = r.error; return; }
-      lastRes = r;
-      info.textContent = 'Paspauskite „Klausyti“ dar kartą, jei rezultatas abejotinas.';
-      $('resCard').style.display = '';
-      $('resInfo').textContent = 'Bakstelėjimų: ' + r.taps + ' · analizuota atkarpų: ' + r.segs + ' (' + r.segSec.map(s => s.toFixed(1)).join(', ') + ' s) · ' + fs + ' Hz' + (mic ? ' · mikrofonas: ' + mic : '');
-      if (/bluetooth|hands|headset|bt/i.test(mic || '')) info.textContent = '⚠️ Klausyta per „' + mic + '“. Virš failo įkėlimo pasirinkite paties telefono mikrofoną ir pakartokite.';
-      selPeak = r.best || r.peaks[0];
-      lastRec = { x, fs }; $('wavBtn').disabled = false;
-      lastEntry = selPeak ? addHist('bakst', selPeak.f, selPeak.t60, entryExtra(selPeak, r)) : null;
-      drawPeaks(); drawSpec(); drawTaps();
-      if (selPeak) setFreq(selPeak.f, true);
+      const r = TT.analyze(x, fs), p = !r.error && (r.best || r.peaks[0]);
+      if (!p) { say(r.error || 'Neradau skambėjimo. Bakstelėkite stipriau.'); return; }
+      lastRes = r; selPeak = p; lastRec = { x, fs };
+      lastEntry = addHist('bakst', p.f, p.t60, entryExtra(p));
+      setFreq(p.f); drawResult(); say('');
+      if (/bluetooth|hands|headset/i.test(mic)) say('Klausyta per „' + mic + '“. Paspauskite „?“ ir pasirinkite telefono mikrofoną.');
     }, 30);
   }
-  function entryExtra(p, r){
-    const pt = p.perTap || [];
-    return { taps: r.taps, perTap: pt.map(v => Math.round(v * 1000) / 1000), tapSpread: pt.length > 1 ? spreadOf(pt) : undefined };
-  }
-  function drawTaps(){
-    const pt = (selPeak && selPeak.perTap) || [];
-    $('tapInfo').textContent = !pt.length ? '' : 'Atskiri bakstelėjimai: ' + pt.map(fmt).join(' · ') + (pt.length > 1 ? ' (skirtumas ' + spreadOf(pt).toFixed(2) + ' Hz)' : '');
-  }
-  $('glassName').onchange = () => { if (lastEntry) { lastEntry.g = $('glassName').value.trim(); saveHist(); drawHist(); } };
-  function drawPeaks(){
-    const box = $('peaks'); box.innerHTML = '';
-    for (const p of lastRes.peaks) {
-      const b = document.createElement('button');
-      b.className = 'peak' + (p === selPeak ? ' sel' : '');
-      b.innerHTML = '<b>' + fmt(p.f) + '</b><span class="small">' + p.db.toFixed(0) + ' dB · ' + (isNaN(p.t60) ? '—' : (p.t60 >= 60 ? '>60' : p.t60.toFixed(1)) + ' s') + '</span>';
+  function entryExtra(p){ const t = p.perTap || []; return { taps: lastRes.taps, perTap: t.map(v => Math.round(v * 1000) / 1000) }; }
+  function drawResult(){
+    const box = $('peaks'); box.textContent = '';
+    for (const p of lastRes.peaks.filter(p => p === selPeak || p.db > -40)) {
+      const b = document.createElement('button'), s = document.createElement('small');
+      b.className = 'peak' + (p === selPeak ? ' sel' : ''); b.textContent = fmt(p.f);
+      s.textContent = isNaN(p.t60) ? p.db.toFixed(0) + ' dB' : 'skamba ' + (p.t60 >= 60 ? '>60' : p.t60.toFixed(1)) + ' s';
+      b.appendChild(s);
       b.onclick = () => {
-        selPeak = p; drawPeaks(); drawSpec(); drawTaps(); setFreq(p.f, true);
-        if (lastEntry && hist.includes(lastEntry)) { Object.assign(lastEntry, { f: p.f, t60: p.t60 }, entryExtra(p, lastRes)); saveHist(); drawHist(); }
+        selPeak = p; setFreq(p.f); drawResult();
+        if (hist.includes(lastEntry)) { Object.assign(lastEntry, { f: p.f, t60: p.t60 }, entryExtra(p)); saveHist(); drawHist(); }
       };
       box.appendChild(b);
     }
+    const t = selPeak.perTap || [];
+    $('tapInfo').textContent = t.length ? 'Kiekvienas bakstelėjimas: ' + t.map(fmt).join(', ') + ' Hz' + (t.length > 1 ? '. Skirtumas ' + fmt(spreadOf(t)) + ' Hz.' : '') : '';
+    $('lastBox').style.display = ''; $('dropBtn').disabled = !hist.includes(lastEntry); $('dropBtn').textContent = 'Neįskaityti';
+    drawSpec();
   }
   function drawSpec(){
-    const cv = $('spec'), g = cv.getContext('2d'), W = cv.width, H = cv.height, r = lastRes;
-    g.clearRect(0, 0, W, H);
-    const [f0, f1] = r.plotRange, xOf = f => Math.log(f / f0) / Math.log(f1 / f0) * W, yOf = db => Math.min(H, -db / 70 * H);
-    g.fillStyle = '#2a2a2a'; g.font = '22px sans-serif';
-    for (const f of [200, 300, 500, 700, 1000, 1500, 2000]) { const x = xOf(f); g.fillRect(x, 0, 1, H); g.fillStyle = '#777'; g.fillText(f, x + 3, H - 6); g.fillStyle = '#2a2a2a'; }
-    g.fillStyle = 'rgba(79,195,247,0.08)'; g.fillRect(xOf(350), 0, xOf(1000) - xOf(350), H);
-    g.strokeStyle = '#4fc3f7'; g.lineWidth = 2; g.beginPath();
-    r.plot.forEach((d, i) => { const x = i / r.plot.length * W, y = yOf(d); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-    g.stroke();
-    for (const p of r.peaks) {
-      const x = xOf(p.f); g.fillStyle = p === selPeak ? '#ffb74d' : '#ddd';
-      g.beginPath(); g.arc(x, yOf(p.db), 7, 0, 7); g.fill();
-    }
+    const cv = $('spec'), g = cv.getContext('2d'), W = cv.width, H = cv.height, [f0, f1] = lastRes.plotRange;
+    const X = f => Math.log(f / f0) / Math.log(f1 / f0) * W, Y = db => Math.min(H, 12 - db / 70 * (H - 50));
+    g.clearRect(0, 0, W, H); g.font = '34px system-ui'; g.textAlign = 'center';
+    for (const f of [200, 300, 500, 1000, 2000]) { g.fillStyle = C.edge; g.fillRect(X(f), 0, 1, H - 44); g.fillStyle = C.dim; g.fillText(f, X(f), H - 10); }
+    g.strokeStyle = C.gold; g.lineWidth = 3; g.beginPath();
+    lastRes.plot.forEach((d, i) => { const x = i / lastRes.plot.length * W, y = Math.min(H - 46, Y(d)); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+    for (const p of lastRes.peaks) { g.fillStyle = p === selPeak ? C.hot : C.fg; g.beginPath(); g.arc(X(p.f), Math.min(H - 46, Y(p.db)), 9, 0, 7); g.fill(); }
   }
-  $('saveBtn').onclick = () => {
-    if (lastEntry && hist.includes(lastEntry)) { hist.splice(hist.indexOf(lastEntry), 1); lastEntry = null; saveHist(); drawHist(); $('saveBtn').textContent = 'Pašalinta'; setTimeout(() => $('saveBtn').textContent = 'Neįskaityti', 2000); }
-  };
+  // Naming the glass right after an unnamed measurement names that measurement; otherwise it applies to the next one.
+  $('glassName').onchange = () => { const v = $('glassName').value.trim(); if (v && lastEntry && !lastEntry.g && hist.includes(lastEntry)) { lastEntry.g = v; saveHist(); drawHist(); } };
+  $('dropBtn').onclick = () => { const i = hist.indexOf(lastEntry); if (i >= 0) { hist.splice(i, 1); lastEntry = null; saveHist(); drawHist(); } $('dropBtn').disabled = true; $('dropBtn').textContent = 'Pašalinta'; };
   $('wavBtn').onclick = () => {
     if (!lastRec) return;
     const { x, fs } = lastRec, N = x.length, b = new DataView(new ArrayBuffer(44 + N * 2));
@@ -766,33 +848,36 @@ const TT = (() => {
     w(0, 'RIFF'); b.setUint32(4, 36 + N * 2, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
     b.setUint32(24, fs, true); b.setUint32(28, fs * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, 'data'); b.setUint32(40, N * 2, true);
     for (let i = 0; i < N; i++) b.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.round(x[i] * 32767))), true);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
-    const d = new Date(), pad = v => String(v).padStart(2, '0');
-    a.download = 'taure-' + ($('glassName').value.trim().replace(/[^\w-]+/g, '_') || 'irasas') + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.wav';
-    document.body.appendChild(a); a.click(); a.remove();
+    const a = document.createElement('a'), u = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+    a.href = u; a.download = 'taure-' + ($('glassName').value.trim().replace(/[^\w-]+/g, '_') || 'irasas') + '-' + Date.now() + '.wav';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
   };
 
   // ---------- install, share, offline ----------
-  const VERSION = '2026-12-21';
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let installEv = null;
   $('installTxt').textContent = standalone ? 'Įdiegta. Veikia ir be interneto.'
-    : ios ? 'iPhone: Safari naršyklėje spauskite „Bendrinti“ → „Įtraukti į pradžios ekraną“. Tada atsidarys kaip programėlė ir veiks be interneto. Istorija programėlėje bus atskira nuo naršyklės.'
-    : 'Android: Chrome meniu (⋮) → „Įdiegti programą“ arba „Pridėti prie pagrindinio ekrano“. Tada atsidarys kaip programėlė ir veiks be interneto.';
+    : ios ? 'Safari naršyklėje spauskite „Bendrinti“, tada „Įtraukti į pradžios ekraną“. Veiks ir be interneto.'
+    : 'Chrome meniu (⋮) pasirinkite „Įdiegti programą“. Veiks ir be interneto.';
+  let installEv = null;
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('installBtn').style.display = ''; });
   $('installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice; installEv = null; $('installBtn').style.display = 'none'; };
   $('shareBtn').onclick = async () => {
-    const url = 'https://pimanacle.github.io/taures-tonas/';
-    try { if (navigator.share) await navigator.share({ title: 'Taurės tonas', url }); else { await navigator.clipboard.writeText(url); $('shareBtn').textContent = 'Nuoroda nukopijuota'; } }
-    catch (e) { if (e.name !== 'AbortError') $('shareBtn').textContent = url; }
+    const url = 'https://pimanacle.github.io/taures-tonas/', b = $('shareBtn');
+    try { if (navigator.share) await navigator.share({ title: 'Taurės tonas', url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Nuoroda nukopijuota'; } }
+    catch (e) { if (e.name !== 'AbortError') b.textContent = url; }
   };
   $('ver').textContent = 'Versija ' + VERSION;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js')
-    .then(() => navigator.serviceWorker.ready).then(() => { $('ver').textContent = 'Versija ' + VERSION + ' · paruošta veikti be interneto'; }).catch(() => {});
+    .then(() => navigator.serviceWorker.ready).then(() => { $('ver').textContent = 'Versija ' + VERSION + ', paruošta veikti be interneto'; }).catch(() => {});
 
-  setOut(out); setLevel(10); showFreq(); tick();
+  // ---------- start ----------
+  const first = !out;
+  setOut(out || 'bt');
+  setLevel($('start10').checked ? 10 : +store.get('level', 10));
+  swLabel(); drawHist(); showFreq(); rim(); tick();
+  new ResizeObserver(() => { drawDial(true); if (!osc) rim(); }).observe($('stage'));
+  if (first) $('dlgBt').showModal();
 })();
 </script>
 </body>
