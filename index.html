@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Taurės tonas">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
-  :root { --bg:#17080f; --panel:#26101a; --key:#38192a; --edge:#5a2c42; --fg:#fff3ee; --dim:#c9a3ac; --gold:#ffcf8a; --ink:#2a1206; --hot:#ff4b3e; --gap:9px; --key-h:44px; }
+  :root { --bg:#17080f; --panel:#26101a; --key:#38192a; --edge:#5a2c42; --fg:#fff3ee; --dim:#c9a3ac; --gold:#ffcf8a; --ink:#2a1206; --hot:#ff4b3e; --good:#9be59b; --gap:9px; --key-h:44px; }
   * { box-sizing:border-box; min-width:0; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg); font:16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,Roboto,sans-serif; }
   body { -webkit-user-select:none; user-select:none; }
@@ -68,18 +68,31 @@
   .vol { display:grid; grid-template-columns:1fr 1fr 1.7fr 1fr 1fr; gap:6px; align-items:center; }
   .vol button { padding:0; }
   .vol div { text-align:center; line-height:1.05; }
-  #volTxt { font-size:27px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .volTxt { font-size:27px; font-weight:700; font-variant-numeric:tabular-nums; }
   .vol .small { font-size:13px; }
-  #vol { position:relative; height:42px; touch-action:pan-y; cursor:ew-resize; border-radius:13px; overflow:hidden; background:linear-gradient(90deg,var(--panel) 80%,#4a1418 80%); }
-  #volFill { position:absolute; inset:0 auto 0 0; background:var(--gold); border-radius:13px 6px 6px 13px; }
-  #vol.hot #volFill { background:var(--hot); }
-  #vol i { position:absolute; left:80%; top:0; bottom:0; width:2px; background:var(--hot); }
+  .bar { position:relative; height:42px; touch-action:pan-y; cursor:ew-resize; border-radius:13px; overflow:hidden; background:linear-gradient(90deg,var(--panel) 80%,#4a1418 80%); }
+  .bar div { position:absolute; inset:0 auto 0 0; background:var(--gold); border-radius:13px 6px 6px 13px; }
+  .bar.hot div { background:var(--hot); }
+  .bar i { position:absolute; left:80%; top:0; bottom:0; width:2px; background:var(--hot); }
   .go { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
   .go button { min-height:62px; font-size:21px; font-weight:700; border-radius:18px; }
   #playBtn { background:var(--gold); color:var(--ink); }
   #playBtn.on { background:var(--key); color:var(--dim); }
   .stop { background:var(--hot); color:#fff; }
   .nav { background:none; color:var(--dim); min-height:30px; font-size:14px; font-weight:500; align-self:center; }
+
+  #sing { position:fixed; inset:0; z-index:3; background:var(--bg); display:none; }
+  #sing.open { display:block; }
+  #sing .in { max-width:520px; height:100%; margin:0 auto; display:flex; flex-direction:column; gap:10px; padding:calc(8px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+  #sing h2 { margin:0; }
+  #gauge { flex:1 1 0; min-height:130px; width:100%; display:block; }
+  #singHz { text-align:center; font-size:46px; line-height:1; font-weight:700; font-variant-numeric:tabular-nums; }
+  #singTip { text-align:center; min-height:46px; font-size:17px; }
+  #singTip.good { color:var(--good); font-weight:700; }
+  #holdBtn { position:relative; overflow:hidden; min-height:92px; font-size:21px; font-weight:700; border-radius:22px; background:var(--gold); color:var(--ink); }
+  #holdBtn span { position:relative; }
+  #holdBtn.on { background:var(--hot); color:#fff; }
+  #singMeter { position:absolute; inset:0; background:#b3261c; transform:scaleX(0); transform-origin:left; }
 
   h2 { font-size:21px; margin:24px 0 6px; line-height:1.2; }
   h3 { font-size:16px; margin:16px 0 4px; }
@@ -112,7 +125,7 @@
   dialog .plain { width:100%; background:none; color:var(--dim); margin-top:6px; }
   dialog .main { width:100%; background:var(--gold); color:var(--ink); min-height:52px; }
   dialog .danger { width:100%; background:none; color:var(--hot); margin-top:6px; }
-  @media (max-height:700px) { :root { --gap:6px; --key-h:40px; } #recBtn,#helpBtn { min-height:46px; } #dial { height:42px; } #vol { height:36px; } .go button { min-height:54px; } #strip,.peak { min-height:42px; } .seg button { min-height:34px; } #stage { min-height:104px; } #glassName { min-height:30px; } #freqIn { font-size:46px; } }
+  @media (max-height:700px) { :root { --gap:6px; --key-h:40px; } #recBtn,#helpBtn { min-height:46px; } #dial { height:42px; } .bar { height:36px; } .go button { min-height:54px; } #strip,.peak { min-height:42px; } .seg button { min-height:34px; } #stage { min-height:104px; } #glassName { min-height:30px; } #freqIn { font-size:46px; } }
   @media (prefers-reduced-motion:reduce) { button,#meter { transition:none; } }
 </style>
 </head>
@@ -136,14 +149,14 @@
 
   <canvas id="dial" role="slider" tabindex="0" aria-label="Tikslus dažnis"></canvas>
   <div id="steps"></div>
-  <button id="swBtn"></button>
+  <div class="row"><button id="swBtn" class="grow"></button><button id="singBtn" class="grow">Dainuoti</button></div>
 
   <div class="vol">
     <button id="vM10">−10</button><button id="vM5">−5</button>
-    <div><span id="volTxt">10 %</span><div class="small">intensyvumas</div></div>
+    <div><span class="volTxt" id="volTxt">10 %</span><div class="small">intensyvumas</div></div>
     <button id="vP5">+5</button><button id="vP10">+10</button>
   </div>
-  <div id="vol" role="slider" tabindex="0" aria-label="Intensyvumas" aria-valuemin="0" aria-valuemax="100"><div id="volFill"></div><i></i></div>
+  <div id="vol" class="bar" role="slider" tabindex="0" aria-label="Intensyvumas" aria-valuemin="0" aria-valuemax="100"><div></div><i></i></div>
   <div class="go"><button id="playBtn">Groti</button><button id="stopBtn" class="stop">STOP</button></div>
   <button class="nav" id="downBtn">Istorija ir nustatymai ↓</button>
 </section>
@@ -185,6 +198,31 @@
   <div class="small" id="ver" style="padding:12px 0"></div>
 </section>
 </div>
+<section id="sing" aria-label="Dainavimo režimas"><div class="in">
+  <div class="row"><h2 class="grow">Dainavimas</h2><button id="singRef">Duoti toną</button><button id="singClose">Baigti</button></div>
+  <div class="small">Tikslas <b id="singGoal" style="color:var(--gold);font-size:17px"></b> <span id="singGlass"></span></div>
+  <canvas id="gauge"></canvas>
+  <div id="singHz">–</div>
+  <div id="singTip"></div>
+  <div class="vol">
+    <button data-v="-10">−10</button><button data-v="-5">−5</button>
+    <div><span class="volTxt" id="volTxt2">10 %</span><div class="small">intensyvumas</div></div>
+    <button data-v="5">+5</button><button data-v="10">+10</button>
+  </div>
+  <div id="vol2" class="bar" role="slider" tabindex="0" aria-label="Intensyvumas" aria-valuemin="0" aria-valuemax="100"><div></div><i></i></div>
+  <button id="holdBtn"><div id="singMeter"></div><span id="holdTxt">Įjungti balsą į taurę</span></button>
+</div></section>
+<dialog id="dlgSing">
+  <h2>Dainavimo režimas</h2>
+  <ol>
+    <li>Taikykitės be garso: rodyklė visada rodo, ar dainuojate per žemai, ar per aukštai.</li>
+    <li>Paspauskite apatinį mygtuką, ir jūsų balsas eis į taurę. Paspaudus dar kartą nutyla.</li>
+    <li>Telefoną laikykite prie burnos ir kuo toliau nuo garsiakalbio. Jei ima švilpti, spauskite STOP.</li>
+    <li>Pradėkite nuo mažo intensyvumo, užsidėkite ausines ir akinius.</li>
+  </ol>
+  <p class="small">Galima dainuoti ir lygiai oktava žemiau.</p>
+  <button class="main" data-close>Supratau</button>
+</dialog>
 <button id="newVer">Yra nauja versija. Atnaujinti</button>
 <button id="miniStop" class="stop">STOP</button>
 
@@ -425,9 +463,38 @@ const TT = (() => {
 })();
 // ANALYSIS-END
 
+// PITCH-START
+// Sung pitch by the McLeod method (normalised autocorrelation), 90-1300 Hz. Returns {f, clarity} or null.
+function sungPitch(x, fs){
+  const n = x.length, W = n >> 1, lo = Math.max(2, Math.floor(fs / 1300)), hi = Math.min(W - 2, Math.ceil(fs / 90));
+  const r = new Float64Array(hi + 2);
+  for (let t = lo - 1; t <= hi + 1; t++) {
+    let a = 0, m = 0;
+    for (let i = 0; i < W; i++) { const p = x[i], q = x[i + t]; a += p * q; m += p * p + q * q; }
+    r[t] = m ? 2 * a / m : 0;
+  }
+  const pk = [];
+  for (let t = lo; t <= hi; t++) if (r[t] > 0.5 && r[t] >= r[t - 1] && r[t] > r[t + 1]) pk.push(t);
+  if (!pk.length) return null;
+  const top = Math.max(...pk.map(t => r[t]));
+  if (top < 0.8) return null;
+  const first = pk.find(t => r[t] >= 0.93 * top);
+  // Refine on the longest whole number of periods that is still a clean peak.
+  const fine = t => { const d = r[t - 1] - 2 * r[t] + r[t + 1]; return t + (d ? 0.5 * (r[t - 1] - r[t + 1]) / d : 0); };
+  let period = fine(first);
+  for (const t of pk) { const k = Math.round(t / period); if (k > 1 && Math.abs(t / period - k) < 0.12 && r[t] > 0.85 * top) period = fine(t) / k; }
+  return { f: fs / period, clarity: top };
+}
+// How far the voice is from the glass, in Hz at the glass. A lower octave also drives it through its overtone.
+function offTarget(f, goal){
+  for (const k of [1, 2, 3]) if (Math.abs(1200 * Math.log2(k * f / goal)) < 150) return { hz: k * f - goal, k };
+  return { hz: f - goal, k: 1 };
+}
+// PITCH-END
+
 (() => {
   const $ = id => document.getElementById(id);
-  const VERSION = '2026-12-21 G', HOT = 80, HOT_SEC = 10;
+  const VERSION = '2026-12-21 J', HOT = 80, HOT_SEC = 10;
   const store = {
     get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
@@ -439,7 +506,7 @@ const TT = (() => {
   let ctx = null;
   let freq = Math.min(20000, Math.max(20, +store.get('freq', 612) || 612));
   let level = 10, osc = null, fadeG = null, volG = null, merger = null;
-  let playT0 = 0, stopAt = 0, sweep = null, swept = null, lastStop = 0, tickTimer = null, wakeLock = null, lastMsg = '';
+  let playT0 = 0, stopAt = 0, sweep = null, swept = null, lastStop = 0, tickTimer = null, sing = null, wakeLock = null, lastMsg = '';
 
   // iOS: 'playback' ignores the mute switch but forbids the microphone, so recording switches to 'auto'.
   function session(type){ try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
@@ -474,7 +541,7 @@ const TT = (() => {
   }
   function swLabel(){
     const b = $('swBtn');
-    b.classList.toggle('on', !!sweep);
+    b.classList.toggle('on', !!sweep); $('singBtn').style.display = sweep ? 'none' : '';
     b.textContent = sweep ? 'Šiaudelis šoka? Sustoti čia' : 'Frequency sweep';
   }
   function freezeSweep(){
@@ -593,16 +660,17 @@ const TT = (() => {
   const gainOf = p => Math.pow(p / 100, 2);
   function setLevel(p){
     level = Math.max(0, Math.min(100, Math.round(p)));
-    $('volTxt').textContent = level + ' %';
-    $('volFill').style.width = level + '%';
-    $('vol').classList.toggle('hot', level >= HOT);
-    $('vol').setAttribute('aria-valuenow', level);
+    for (const [t, b] of [['volTxt', 'vol'], ['volTxt2', 'vol2']]) {
+      $(t).textContent = level + ' %'; $(b).firstElementChild.style.width = level + '%';
+      $(b).classList.toggle('hot', level >= HOT); $(b).setAttribute('aria-valuenow', level);
+    }
     store.set('level', level);
     if (volG) volG.gain.setTargetAtTime(gainOf(level), ctx.currentTime, 0.08);
-    guard();
+    guard(); singLevel();
   }
-  dragX($('vol'), () => level, (v0, dx) => setLevel(v0 + dx / $('vol').clientWidth * 100));
-  $('vol').onkeydown = e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); setLevel(level + d); } };
+  for (const id of ['vol', 'vol2']) dragX($(id), () => level, (v0, dx) => setLevel(v0 + dx / $(id).clientWidth * 100));
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => setLevel(level + +b.dataset.v));
+  $('vol').onkeydown = $('vol2').onkeydown = e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); setLevel(level + d); } };
   $('vM10').onclick = () => setLevel(level - 10); $('vM5').onclick = () => setLevel(level - 5);
   $('vP5').onclick = () => setLevel(level + 5); $('vP10').onclick = () => setLevel(level + 10);
 
@@ -648,6 +716,7 @@ const TT = (() => {
   $('helpBtn').onclick = () => $('dlgHelp').showModal();
   // The receiver or cable was connected or lost: never let a loud tone jump to another output.
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => {
+    if (sing) { release(); singSay('Pasikeitė garso įrenginys. Patikrinkite Bluetooth.', 4000); return; }
     if (!osc) return;
     stop(0.01); lastMsg = 'Pasikeitė garso įrenginys, tonas sustabdytas'; tick();
   });
@@ -657,7 +726,7 @@ const TT = (() => {
     try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } } catch (e) {}
   }
   function play(){
-    if (recording || osc) return;
+    if (recording || osc || sing) return;
     halt();
     const c = getCtx(), now = c.currentTime;
     osc = c.createOscillator(); osc.type = 'sine';
@@ -954,6 +1023,134 @@ const TT = (() => {
     a.href = u; a.download = 'taure-' + (glass().replace(/[^\w-]+/g, '_') || 'irasas') + '-' + Date.now() + '.wav';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
   };
+
+  // ---------- singing mode: phone microphone -> filter around the glass -> limiter -> glass ----------
+  const good = css('--good'), IN_TUNE = 2;   // Hz
+  let singSeen = false, sayUntil = 0;
+  function singSay(t, ms){ $('singTip').textContent = t; $('singTip').classList.remove('good'); sayUntil = performance.now() + ms; }
+  async function openSing(){
+    if (sing || opening || recording) return;
+    halt(); stop(0.02); opening = true;
+    const c = getCtx(); let stream;
+    session('auto');
+    try {
+      // All voice processing must stay off: with it on, Android switches to call mode and leaves the Bluetooth speaker.
+      const a = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      if ($('micSel').value) a.deviceId = { exact: $('micSel').value };
+      stream = await navigator.mediaDevices.getUserMedia({ audio: a });
+    } catch (e) {
+      opening = false; session('playback');
+      say('Dainavimui reikia mikrofono. Leiskite jį telefono nustatymuose.'); return;
+    }
+    opening = false;
+    if (document.hidden) { stream.getTracks().forEach(t => t.stop()); return; }
+    if (c.state !== 'running') c.resume();
+    listMics(); keepAwake(); startKeepAlive();
+    const n = { src: c.createMediaStreamSource(stream), ear: c.createAnalyser(), b1: c.createBiquadFilter(), b2: c.createBiquadFilter(), drive: c.createGain(), lim: c.createWaveShaper(), out: c.createAnalyser(), send: c.createGain(), vol: c.createGain(), mer: c.createChannelMerger(2) };
+    n.ear.fftSize = 4096; n.out.fftSize = 2048;
+    for (const b of [n.b1, n.b2]) { b.type = 'bandpass'; b.frequency.value = freq; b.Q.value = 5; }
+    // Soft limiter: however loud the shout, the peak stays at 0.8, so its power stays close to a full tone's.
+    const curve = new Float32Array(4097); for (let i = 0; i < 4097; i++) curve[i] = 0.8 * Math.tanh((i / 2048 - 1) * 8);
+    n.lim.curve = curve;
+    n.send.gain.value = 0; n.vol.gain.value = gainOf(level);
+    n.src.connect(n.ear); n.src.connect(n.b1); n.b1.connect(n.b2); n.b2.connect(n.drive); n.drive.connect(n.lim);
+    n.lim.connect(n.out); n.lim.connect(n.send); n.send.connect(n.vol); n.vol.connect(n.mer, 0, 0); n.vol.connect(n.mer, 0, 1); n.mer.connect(c.destination);
+    sing = { n, stream, held: false, until: 0, x: new Float32Array(4096), y: new Float32Array(2048), last: 0, seen: 0, hz: null, needle: 0, inSince: 0, ref: null };
+    if (!singSeen && level > 30) setLevel(30); else setLevel(level);
+    $('singGoal').textContent = fmt(freq) + ' Hz'; $('singGlass').textContent = glass() ? '· ' + glass() : '';
+    $('sing').classList.add('open'); history.pushState({ sing: 1 }, '');
+    if (!singSeen) { singSeen = true; $('dlgSing').showModal(); }
+    const mic = (stream.getAudioTracks()[0] || {}).label || '';
+    if (/bluetooth|hands|headset/i.test(mic)) singSay('Klausoma per „' + mic + '“, ne per telefono mikrofoną.', 8000);
+    stream.getAudioTracks()[0].onended = closeSing;
+    requestAnimationFrame(singFrame);
+  }
+  function closeSing(){
+    if (!sing) return;
+    release();
+    const s = sing; sing = null;
+    s.stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
+    setTimeout(() => Object.values(s.n).forEach(x => { try { x.disconnect(); } catch (e) {} }), 200);
+    session('playback');
+    $('sing').classList.remove('open'); if ($('dlgSing').open) $('dlgSing').close();
+    if (history.state && history.state.sing) history.back();
+  }
+  $('singBtn').onclick = openSing; $('singClose').onclick = closeSing;
+  window.addEventListener('popstate', closeSing);
+  window.addEventListener('pagehide', closeSing);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closeSing(); });
+  // One tap switches the voice on, the next one off.
+  function hold(){
+    if (!sing || sing.held) return;
+    if (ctx.state !== 'running') ctx.resume();
+    sing.held = true; sing.until = 0;
+    const g = sing.n.send.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setTargetAtTime(1, now, 0.03);
+    singLevel(); $('holdBtn').classList.add('on');
+  }
+  function release(){
+    if (!sing || !sing.held) return;
+    sing.held = false; sing.until = 0;
+    const g = sing.n.send.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setTargetAtTime(0, now, 0.015);
+    $('holdBtn').classList.remove('on'); $('holdTxt').textContent = 'Įjungti balsą į taurę'; $('singMeter').style.transform = 'scaleX(0)';
+  }
+  function singLevel(){
+    if (!sing) return;
+    const now = ctx.currentTime, g = sing.n.send.gain;
+    sing.n.vol.gain.setTargetAtTime(gainOf(level), now, 0.08);
+    if (!sing.held) return;
+    const need = $('protect').checked && level >= HOT;
+    if (need && !sing.until) { sing.until = now + HOT_SEC; g.setTargetAtTime(0, sing.until, 0.05); }
+    else if (!need && sing.until) { sing.until = 0; g.cancelScheduledValues(now); g.setTargetAtTime(1, now, 0.03); }
+  }
+  $('holdBtn').onclick = () => { if (sing) sing.held ? release() : hold(); };
+  $('singRef').onclick = () => {   // two quiet seconds of the exact note, to sing along with
+    if (!sing || sing.held) return;
+    if (sing.ref) { try { sing.ref.stop(); } catch (e) {} }
+    const o = ctx.createOscillator(), g = ctx.createGain(), now = ctx.currentTime;
+    o.frequency.value = freq; g.gain.setValueAtTime(0, now); g.gain.setTargetAtTime(gainOf(Math.min(15, Math.max(5, level))), now, 0.05); g.gain.setTargetAtTime(0, now + 1.8, 0.05);
+    o.connect(g); g.connect(ctx.destination); o.start(); o.stop(now + 2.2); sing.ref = o; sing.refEnd = now + 2.6;
+  };
+  const scale = hz => Math.sign(hz) * Math.min(1, Math.sqrt(Math.abs(hz) / 60));   // needle: 60 Hz at the edge, wide near the centre
+  function drawGauge(on, inTune){
+    const [g, w, h] = fit($('gauge')); if (!w) return;
+    const R = Math.min(w / 2 - 16, h - 34), cx = w / 2, cy = Math.min(h - 8, (h + R) / 2 + 8), A = v => -Math.PI / 2 + v * 1.25;
+    const arc = (a, b, col, lw) => { g.beginPath(); g.arc(cx, cy, R, A(a), A(b)); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); };
+    g.lineCap = 'round'; arc(-1, 1, C.edge, 10); g.lineCap = 'butt'; arc(scale(-IN_TUNE), scale(IN_TUNE), good, 16);
+    g.fillStyle = C.dim; g.font = '600 13px system-ui'; g.textAlign = 'center';
+    for (const m of [-50, -20, -5, 5, 20, 50]) { const a = A(scale(m)), r = R - 22; g.fillText((m > 0 ? '+' : '−') + Math.abs(m), cx + r * Math.cos(a), cy + r * Math.sin(a) + 4); }
+    const a = A(sing.needle), col = !on ? C.edge : inTune ? good : C.gold;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + (R + 4) * Math.cos(a), cy + (R + 4) * Math.sin(a)); g.strokeStyle = col; g.lineWidth = 5; g.lineCap = 'round'; g.stroke();
+    g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fillStyle = col; g.fill();
+  }
+  function singFrame(t){
+    if (!sing) return;
+    const s = sing, now = ctx.currentTime;
+    if (t - s.last > 45) {
+      s.last = t; s.n.ear.getFloatTimeDomainData(s.x);
+      let e = 0; for (const v of s.x) e += v * v;
+      const p = Math.sqrt(e / s.x.length) > 0.006 ? sungPitch(s.x, ctx.sampleRate) : null;
+      if (p) { const o = offTarget(p.f, freq); s.hz = s.hz !== null && s.k === o.k && Math.abs(o.hz - s.hz) < 15 ? s.hz + (o.hz - s.hz) * 0.6 : o.hz; s.k = o.k; s.seen = t; }
+      else if (t - s.seen > 350) s.hz = null;
+      const refOn = now < (s.refEnd || 0), on = s.hz !== null && !refOn, inTune = on && Math.abs(s.hz) <= IN_TUNE;
+      s.inSince = inTune ? s.inSince || t : 0; s.on = on; s.inTune = inTune;
+      $('singHz').textContent = on ? (Math.abs(s.hz) < 0.05 ? '' : s.hz > 0 ? '+' : '−') + (Math.abs(s.hz).toFixed(Math.abs(s.hz) < 10 ? 1 : 0)) + ' Hz' : '–';
+      if (t > sayUntil) {
+        $('singTip').classList.toggle('good', inTune);
+        $('singTip').textContent = refOn ? 'Klausykite ir pataikykite į šį toną' : !on ? 'Dainuokite ilgą „ū“ arba „ā“'
+          : inTune ? 'Taip laikykite! ' + ((t - s.inSince) / 1000).toFixed(1) + ' s' + (s.k > 1 ? ' (oktava žemiau)' : '')
+          : s.hz > 0 ? 'Per aukštai, dainuokite žemiau' : 'Per žemai, dainuokite aukščiau';
+      }
+      if (s.held) {
+        s.n.out.getFloatTimeDomainData(s.y); let m = 0; for (const v of s.y) m = Math.max(m, Math.abs(v));
+        $('singMeter').style.transform = 'scaleX(' + Math.min(1, m / 0.8) + ')';
+        if (s.until && now >= s.until) { release(); singSay('Apsauga: 10 s nuo 80 % baigėsi. Paspauskite iš naujo.', 3000); }
+        else $('holdTxt').textContent = s.until ? 'STOP · liko ' + (s.until - now).toFixed(1) + ' s' : 'STOP · balsas eina į taurę';
+      }
+    }
+    const goal = s.hz === null ? 0 : scale(s.hz); s.needle += (goal - s.needle) * 0.25;
+    drawGauge(s.on, s.inTune);
+    requestAnimationFrame(singFrame);
+  }
 
   // ---------- install, share, offline ----------
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
