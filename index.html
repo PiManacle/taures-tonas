@@ -71,10 +71,10 @@
   .vol div { text-align:center; line-height:1.05; }
   #volTxt { font-size:27px; font-weight:700; font-variant-numeric:tabular-nums; }
   .vol .small { font-size:13px; }
-  #vol { position:relative; height:42px; touch-action:pan-y; cursor:ew-resize; border-radius:13px; overflow:hidden; background:linear-gradient(90deg,var(--panel) 70%,#4a1418 70%); }
+  #vol { position:relative; height:42px; touch-action:pan-y; cursor:ew-resize; border-radius:13px; overflow:hidden; background:linear-gradient(90deg,var(--panel) 80%,#4a1418 80%); }
   #volFill { position:absolute; inset:0 auto 0 0; background:var(--gold); border-radius:13px 6px 6px 13px; }
   #vol.hot #volFill { background:var(--hot); }
-  #vol i { position:absolute; left:70%; top:0; bottom:0; width:2px; background:var(--hot); }
+  #vol i { position:absolute; left:80%; top:0; bottom:0; width:2px; background:var(--hot); }
   .go { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
   .go button { min-height:62px; font-size:21px; font-weight:700; border-radius:18px; }
   #playBtn { background:var(--gold); color:var(--ink); }
@@ -174,7 +174,7 @@
 
   <details>
     <summary>Kiti nustatymai</summary>
-    <label class="opt"><span>10 s apsauga nuo 70 %<small>Nuo 70 % tonas pats nutyla po 10 s. Įsijungia iš naujo kaskart paleidus programėlę.</small></span><input id="protect" type="checkbox" checked></label>
+    <label class="opt"><span>10 s apsauga nuo 80 %<small>Nuo 80 % tonas pats nutyla po 10 s. Įsijungia iš naujo kaskart paleidus programėlę.</small></span><input id="protect" type="checkbox" checked></label>
     <label class="opt"><span>Paleidus programėlę pradėti nuo 10 %<small>Išjungus prisimenamas paskutinis intensyvumas.</small></span><input id="start10" type="checkbox"></label>
     <label class="opt"><span>Lėtas ieškojimas: kiek Hz žemyn</span><input id="swHz" type="number" inputmode="decimal" min="0.5" max="50" step="0.5" value="5"></label>
     <label class="opt"><span>Lėtas ieškojimas: per kiek sekundžių</span><input id="swSec" type="number" inputmode="numeric" min="2" max="120" step="1" value="20"></label>
@@ -220,7 +220,7 @@
 </dialog>
 <dialog id="dlgDanger">
   <h2>Galite sugadinti įrangą</h2>
-  <p>Be apsaugos tonas nuo 70 % gros tiek, kiek leisite. Ilgas garsus tonas gali sudeginti garsiakalbį arba stiprintuvą.</p>
+  <p>Be apsaugos tonas nuo 80 % gros tiek, kiek leisite. Ilgas garsus tonas gali sudeginti garsiakalbį arba stiprintuvą.</p>
   <button class="main" id="keepSafe">Palikti apsaugą</button>
   <button class="danger" id="dropSafe">Suprantu, išjungti</button>
 </dialog>
@@ -407,7 +407,7 @@ const TT = (() => {
 
 (() => {
   const $ = id => document.getElementById(id);
-  const VERSION = '2026-12-21 C', HOT = 70, HOT_SEC = 10;
+  const VERSION = '2026-12-21 D', HOT = 80, HOT_SEC = 10;
   const store = {
     get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
@@ -628,7 +628,7 @@ const TT = (() => {
     if (osc) {
       const now = ctx.currentTime;
       if (sweep && now >= sweep.t0 + sweep.T) { const b = sweep.f0; freq = sweep.f1; sweep = null; sweepBack = b; swLabel(); }
-      if (stopAt && now >= stopAt) { stop(0.1); lastMsg = 'Apsauga: 10 s nuo 70 % baigėsi'; return tick(); }
+      if (stopAt && now >= stopAt) { stop(0.1); lastMsg = 'Apsauga: 10 s nuo 80 % baigėsi'; return tick(); }
       hot = level >= HOT;
       s = stopAt ? 'Liko ' + Math.max(0, stopAt - now).toFixed(1) + ' s'
         : hot ? 'Be apsaugos · ' + (now - playT0).toFixed(1) + ' s'
