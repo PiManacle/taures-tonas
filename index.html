@@ -187,11 +187,10 @@
 <dialog id="dlgBt">
   <h2>Bluetooth</h2>
   <ol>
-    <li>Stiprintuvo rankeną nusukite ant 0.</li>
     <li>UGREEN dėžutę įjunkite į USB-C maitinimą, jos garso išėjimą sujunkite su stiprintuvu.</li>
     <li>Telefono Bluetooth nustatymuose prisijunkite prie UGREEN.</li>
     <li>Telefono garsumą pakelkite iki galo ir įjunkite „Netrukdyti“.</li>
-    <li>Paleiskite toną ir rankeną sukite pamažu.</li>
+    <li>Stiprintuvo rankena – ne toliau raudonos žymos.</li>
   </ol>
   <p class="small">STOP per Bluetooth gali vėluoti kelias dešimtąsias sekundės.</p>
   <button class="main" data-close>Supratau</button>
@@ -199,9 +198,9 @@
 <dialog id="dlgWire">
   <h2>Laidas</h2>
   <ol>
-    <li>Stiprintuvo rankeną nusukite ant 0.</li>
     <li>Prijunkite adapterį ir laidą.</li>
     <li>Telefono garsumą pakelkite iki galo, įjunkite lėktuvo režimą.</li>
+    <li>Stiprintuvo rankena – ne toliau raudonos žymos.</li>
     <li>Prieš klausydami taurės ištraukite adapterį iš telefono.</li>
   </ol>
   <button class="main" data-close>Supratau</button>
@@ -408,7 +407,7 @@ const TT = (() => {
 
 (() => {
   const $ = id => document.getElementById(id);
-  const VERSION = '2026-12-21 B', HOT = 70, HOT_SEC = 10;
+  const VERSION = '2026-12-21 C', HOT = 70, HOT_SEC = 10;
   const store = {
     get(k, d){ try { const v = localStorage.getItem('tauresTonas.' + k); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v){ try { localStorage.setItem('tauresTonas.' + k, v); } catch (e) {} }
